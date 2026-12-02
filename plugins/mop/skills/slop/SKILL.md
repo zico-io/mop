@@ -31,7 +31,7 @@ Run every slop mop that applies to a branch, try to break the result, then verif
 
 4. **Collect the calls.** Each slop mop judges its findings with `slopmop judge` ([JUDGE.md](../../JUDGE.md)), and `break` proves its findings by reproduction. Each returns its **Needs your call** rows. Keep them; do not act on them.
 
-5. **Verify once.** Typecheck, lint, and every touched test suite, using the repo's own commands. A failure that also fails on `BASE_REF` is pre-existing: report it, do not fix it here.
+5. **Verify once.** Typecheck, lint, and every touched test suite, using the repo's own commands. In a monorepo, typecheck only the packages that hold changed files, with each package's own typecheck script or `tsc --noEmit -p <package>`, not the whole repo from the root. A failure that also fails on `BASE_REF` is pre-existing: report it, do not fix it here.
 
 6. **Report.** One table: mop, findings before, findings after, `waive`, `human`, files changed. Then what each mop left on purpose and why. End the final message with one **Needs your call** table across every mop, grouped by mop, so the user can answer each row; say so when there are none, or when judging was skipped. Fixes made during verification go in one final commit, unless `--no-commit`, which leaves every change uncommitted. Push only when the user asks.
 

@@ -12,14 +12,15 @@ Pass these rules to each subagent verbatim.
 6. No code comments in tests, except environment directives such as `// @vitest-environment`.
 7. Do not commit. Never use bare `git stash`.
 8. Mutation-check at least 3 merged behaviours: copy the source file aside, break the behaviour, run the tests, confirm a remaining test fails, restore the copy. End with `git diff` showing no source file changed.
-9. Make every edit yourself. Do not hand it to another agent or CLI, such as `codex exec`.
+9. Run only the test files you own, one file per command. Do not run typecheck, the full suite or a watch mode; the parent typechecks once after every subagent finishes.
+10. Make every edit yourself. Do not hand it to another agent or CLI, such as `codex exec`.
 
 ## Subagent report
 
 - Before and after test counts per file.
 - A table of every removed or merged test and the test that now covers it.
 - The mutation checks and their results.
-- Test and typecheck output.
+- Test output for each file you own.
 
 ## Example: per-case tests to one table
 

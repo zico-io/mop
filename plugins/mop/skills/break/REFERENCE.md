@@ -19,7 +19,8 @@ Pass these rules to each subagent verbatim.
 2. For each suspected hole, write the smallest reproduction that drives the real code: a test in the repo's framework, or a script. Keep scripts in a scratch directory outside the repo.
 3. Run it. Report a hole only when the reproduction fails. A suspicion you cannot reproduce goes in "held", with what you tried.
 4. Name the contract the code breaks: its types, docs, name, an existing test, or what a caller relies on. "I would have done it differently" is not a hole.
-5. Do not edit source files. Do not commit. Never use bare `git stash`. End with `git status --short` showing nothing you created.
+5. Run only your reproductions, one test file or script per command. Do not run typecheck, the full suite or a watch mode; they hold memory while other subagents run theirs.
+6. Do not edit source files. Do not commit. Never use bare `git stash`. End with `git status --short` showing nothing you created.
 
 ## Subagent report
 
