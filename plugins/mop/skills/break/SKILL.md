@@ -15,7 +15,7 @@ Try to break what the branch changed. Report only what you can reproduce, fix th
 
 1. **Scope.** List code files from `git diff --name-only "origin/$BASE_REF"...HEAD` (or under the given path), skipping tests, docs and generated files. Read the diff, then the callers and callees of every changed function. Print the files and the public entry points (exports, CLI commands, routes, handlers) the branch added or changed.
 
-2. **Attack.** Launch one subagent per lens in [REFERENCE.md](REFERENCE.md#lenses), in one message, in the background. Each attacks the whole scope. Over about 15 files, split the files into 2 groups and run each lens per group, never more than 8 subagents. Brief each with the scope, the test and typecheck commands, its lens, and the rules in [REFERENCE.md](REFERENCE.md#subagent-brief) verbatim.
+2. **Attack.** Launch one subagent per lens in [REFERENCE.md](REFERENCE.md#lenses), in one message, in the background. Each attacks the whole scope. Over about 15 files, split the files into 2 groups and run each lens per group, never more than 8 subagents. Brief each with the scope, the command that runs one test file, its lens, and the rules in [REFERENCE.md](REFERENCE.md#subagent-brief) verbatim.
 
 3. **Triage.** Merge findings that share a root cause. Rerun every reproduction yourself on the current tree. Drop any finding whose reproduction does not fail. Sort the rest with [REFERENCE.md](REFERENCE.md#classes) into `defect`, `question` and `pre-existing`.
 
@@ -26,7 +26,7 @@ Try to break what the branch changed. Report only what you can reproduce, fix th
 
    A fix that changes a public API, user-facing copy or a file format becomes a `question`.
 
-5. **Verify.** Run typecheck, every touched suite and every remaining reproduction. Compare failures with `BASE_REF` and report pre-existing ones. `git status --short` shows no scratch files.
+5. **Verify.** Run typecheck, every touched suite and every remaining reproduction. In a monorepo, typecheck only the packages that hold changed files, with each package's own typecheck script or `tsc --noEmit -p <package>`, not the whole repo from the root. Compare failures with `BASE_REF` and report pre-existing ones. `git status --short` shows no scratch files.
 
 6. **Report and commit.** One table with one row per finding: where, lens, attack, outcome (`fixed`, `question`, `pre-existing`). Then the attacks that held, grouped by lens, so the reader sees what was tried. End with **Needs your call**, one row per `question` and `pre-existing` finding, in the table format from [JUDGE.md](../../JUDGE.md#needs-your-call), with the reproduction as the reason. Commit as `fix: close holes found by adversarial review` unless `--no-commit`. Push only when asked. Then log the run with `slopmop record`, following [TELEMETRY.md](../../TELEMETRY.md).
 

@@ -16,13 +16,13 @@ Shrink a branch's tests to one test per behaviour, with proof that coverage held
 
 1. **Scope.** List test files from `git diff --name-only "origin/$BASE_REF"...HEAD` (or under the given path). Record each file's test count and size. Print the table before editing.
 
-2. **Partition.** Group files so no two groups share a file, keeping a subject together (UI tests, data tests, server and package tests). Aim for 3 groups, never more than 6. Launch one subagent per group in one message, in the background.
+2. **Partition.** Group files so no two groups share a file, keeping a subject together (UI tests, data tests, server and package tests). Aim for 3 groups, never more than 6. Launch one subagent per group in one message, in the background. Subagents run only their own suites; you typecheck once in Verify, so 6 subagents never run 6 typechecks at once.
 
-3. **Brief each subagent** with its files, the repo path, the test and typecheck commands, and the rules in [REFERENCE.md](REFERENCE.md#subagent-brief) verbatim. Ask for the report listed there. If the user changes scope mid-run, SendMessage each running subagent instead of restarting it.
+3. **Brief each subagent** with its files, the repo path, the command that runs one test file, and the rules in [REFERENCE.md](REFERENCE.md#subagent-brief) verbatim. Ask for the report listed there. If the user changes scope mid-run, SendMessage each running subagent instead of restarting it.
 
 4. **Judge.** Merges keep every `expect`, so they need no judging. Send each deletion beyond a merge (rule `delete-covered-test`, message naming the covering test) and each service mock a subagent flagged (rule `service-mock`) to the judge with `--mop tests`, following [JUDGE.md](../../JUDGE.md). Restore any deleted test that is not `enforce`.
 
-5. **Verify.** `git status --short` shows no stray files. Review each diff and reject merges that dropped an `expect`, swapped a literal for `expect.any`, or added a mock. Run typecheck and every touched suite with its own package runner. Compare failures with `BASE_REF`; report pre-existing ones.
+5. **Verify.** `git status --short` shows no stray files. Review each diff and reject merges that dropped an `expect`, swapped a literal for `expect.any`, or added a mock. Run typecheck and every touched suite with its own package runner. In a monorepo, typecheck only the packages that hold changed files, with each package's own typecheck script or `tsc --noEmit -p <package>`, not the whole repo from the root. Compare failures with `BASE_REF`; report pre-existing ones.
 
 6. **Report and commit.** One table: area, tests before, tests after. Then deletions beyond merges, mutation results, pre-existing failures, what subagents flagged but left (such as service mocks), and **Needs your call**. Commit as `test: cover the same behaviour with fewer tests` with the totals in the body. Push only when asked. Then log the run with `slopmop record`, following [TELEMETRY.md](../../TELEMETRY.md).
 

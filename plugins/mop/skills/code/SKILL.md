@@ -24,7 +24,7 @@ Fix the slop the branch added to its code, on the lines it owns.
 
 4. **Fix** the `enforce` findings with the recipes in [REFERENCE.md](REFERENCE.md#fix-recipes). `npx -y slopmop lint --base "$BASE_REF" --run "$RUN_ID" --fix` autofixes every `fix` rule in JS and TS on lines the branch added, so revert any autofix on a `waive` or `human` finding; review the result. Fix the other languages by hand. Recheck every edited JS or TS file with `prettier --check`, and every other file with its formatter (`ruff format --check`, `gofmt -l`, `cargo fmt --check`, `terraform fmt -check`).
 
-5. **Verify.** Format, typecheck, run the touched suites, rerun `lint` and report before and after counts for the fixed rules.
+5. **Verify.** Format, typecheck, run the touched suites, rerun `lint` and report before and after counts for the fixed rules. In a monorepo, typecheck only the packages that hold changed files, with each package's own typecheck script or `tsc --noEmit -p <package>`, not the whole repo from the root.
 
 6. **Report and commit.** Fixed counts by rule, what was left and why (config `leave` and judge `waive`), and **Needs your call**. Commit unless `--no-commit`. Push only when asked. Then log the run with `slopmop record`, following [TELEMETRY.md](../../TELEMETRY.md).
 
