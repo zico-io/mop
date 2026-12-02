@@ -38,14 +38,18 @@ const targets = base
 const overrideConfig = harness(config);
 const owns = (lines: Lines, line: number): boolean => lines === "all" || lines.has(line);
 
+// ponytail: targets lint one at a time, so the fix filter reads the lines of the file being linted.
+let fixable: Lines = new Set();
+const eslint = new ESLint({
+  cwd: root,
+  overrideConfigFile: true,
+  overrideConfig,
+  errorOnUnmatchedPattern: false,
+  fix: values.fix && ((message) => sortRule(config, message.ruleId).action === "fix" && owns(fixable, message.line)),
+});
+
 const lintTarget = async ({ file, lines }: Target): Promise<LintFinding[]> => {
-  const eslint = new ESLint({
-    cwd: root,
-    overrideConfigFile: true,
-    overrideConfig,
-    errorOnUnmatchedPattern: false,
-    fix: values.fix && ((message) => sortRule(config, message.ruleId).action === "fix" && owns(lines, message.line)),
-  });
+  fixable = lines;
   const results = await eslint.lintFiles([file]);
   if (values.fix) await ESLint.outputFixes(results);
   return results.flatMap((result) =>
