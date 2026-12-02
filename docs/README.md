@@ -11,6 +11,7 @@ Start with the concept page, then go to the reference you need.
 | [Run telemetry](reference/telemetry.md) | See what each run records, turn it off, or summarize it with `stats` |
 | [Harness API](reference/harness.md) | Use the harness in your own ESLint config |
 | [Troubleshooting](troubleshooting.md) | Match an error message to its fix |
+| [Report a problem](report-a-problem.md) | Attach your run stats to a GitHub issue |
 | [Contribute to mop](contributing.md) | Change the harness or a mop, and ship it |
 
 The skills themselves are documented in the [plugin README](../plugins/mop/README.md).

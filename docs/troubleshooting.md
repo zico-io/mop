@@ -150,7 +150,7 @@ The mops still run without the judge. They fall back to the config sort and say 
 
 ## Next steps
 
-- [Open an issue](https://github.com/zico-io/mop/issues/new) with the command, the full output, and your `slopmop lint --print-config`.
+- [Report a problem with your run stats](report-a-problem.md): open an issue with the command, the full output, your `slopmop lint --print-config`, and the run's stats.
 - [`slopmop lint` reference](reference/lint.md): flags, scope and exit codes.
 - [mop.config reference](reference/config.md): every key and default.
 - [`slopmop judge` reference](reference/judge.md): verdict rules.

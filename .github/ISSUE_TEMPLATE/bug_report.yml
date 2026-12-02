@@ -1,0 +1,93 @@
+name: Bug or slow run
+description: A mop or a slopmop command failed, gave a wrong result, or was slow.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Attach your run stats. [Report a problem with your run stats](https://github.com/zico-io/mop/blob/main/docs/report-a-problem.md) shows how to get them and what they contain. Check [Troubleshooting](https://github.com/zico-io/mop/blob/main/docs/troubleshooting.md) for your error message first.
+  - type: dropdown
+    id: command
+    attributes:
+      label: What did you run?
+      options:
+        - /mop:slop
+        - /mop:code
+        - /mop:tests
+        - /mop:docs
+        - /mop:ui
+        - /mop:break
+        - slopmop lint
+        - slopmop judge
+        - slopmop init
+        - slopmop stats, record or resolve
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What went wrong?
+      options:
+        - It failed or crashed
+        - It gave a wrong result
+        - It was slow
+        - It used too much memory
+        - Other
+      multiple: true
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The exact command, what you expected, and what happened instead. Paste the full error output.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: stats
+    attributes:
+      label: Run stats
+      description: The output of `npx -y slopmop stats --run <id>`, or of `npx -y slopmop stats` if the run had no id.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: events
+    attributes:
+      label: Run events
+      description: Drag in `mop-run.txt`, the run's events with local paths removed. If telemetry is off, say so.
+    validations:
+      required: true
+  - type: input
+    id: memory
+    attributes:
+      label: Peak memory
+      description: For a slow or memory-heavy run. The maximum resident set size from `/usr/bin/time`, with its unit.
+      placeholder: 1.5 GB
+  - type: input
+    id: size
+    attributes:
+      label: Branch size
+      description: Changed files from `git diff --name-only origin/main...HEAD | wc -l`, and whether the repo is a monorepo.
+      placeholder: 240 files, pnpm monorepo
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        slopmop version:
+        Agent (Claude Code, Codex, eve) and version:
+        OS and memory:
+        Node version:
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: content
+    attributes:
+      label: Content check
+      options:
+        - label: The attached files hold no source code, secrets or private paths I cannot share.
+          required: true
