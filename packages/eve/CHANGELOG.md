@@ -1,5 +1,11 @@
 # slopmop-eve
 
+## 0.2.1
+
+### Patch Changes
+
+- [#31](https://github.com/zico-io/mop/pull/31) [`2f7c052`](https://github.com/zico-io/mop/commit/2f7c052dccc7795697860df515833bfbe5993c9d) Thanks [@zico-io](https://github.com/zico-io)! - `/mop:tests` and `/mop:break` subagents run only their own test files and no longer typecheck, so the parent runs the one typecheck in Verify. In a monorepo, every mop typechecks only the packages that hold changed files.
+
 ## 0.2.0
 
 ### Minor Changes
