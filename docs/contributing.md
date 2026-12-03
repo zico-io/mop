@@ -2,7 +2,7 @@
 title: Contribute to mop
 description: Set up the repo, change the harness or a mop, and ship the change with a changeset.
 type: how-to
-updated: 2026-10-08
+updated: 2026-12-03
 owner: zico-io
 ---
 
@@ -95,7 +95,9 @@ Pick `patch`, `minor` or `major`, write one line for the changelog, and commit t
 
 ### Open a pull request
 
-CI runs `pnpm typecheck` and `pnpm test` on every pull request.
+CI runs `pnpm typecheck` and `pnpm test` on every pull request, and `nix flake check`, which builds the CLI and the plugin with Nix.
+
+A change to `pnpm-lock.yaml` changes the dependency hash in `flake.nix`. The Nix job then fails with `hash mismatch` and prints the new hash after `got:`. Paste it into the `hash` under `fetchPnpmDeps`. With Nix installed, `nix build .#slopmop` shows the same thing locally.
 
 ### Merge the version PR
 
