@@ -27,6 +27,26 @@ codex plugin add mop@zico-io
 | `/mop:ui` | Components: Impeccable detector findings |
 | `/mop:break` | Code: tries to break it, fixes what it can reproduce |
 
+## Install with Nix
+
+The repo is a flake. Its Home Manager module installs the plugin in Claude Code and Codex, each when its own Home Manager module is on, and puts `slopmop` on `PATH`:
+
+```nix
+# flake.nix
+inputs.mop = {
+  url = "github:zico-io/mop";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# your Home Manager modules
+imports = [ inputs.mop.homeManagerModules.default ];
+programs.mop.enable = true;
+```
+
+The plugin it installs calls the `slopmop` built from the same commit instead of `npx -y slopmop`, so the skills and the CLI always match and a mop fetches nothing from npm. `nix flake update mop` moves to the newest commit.
+
+Without Home Manager, `nix run github:zico-io/mop -- lint` runs the CLI, and `packages.<system>.plugin` is the plugin folder. A Nix build has no default collector for `MOP_TELEMETRY=full`, so set `MOP_OTLP_ENDPOINT` to use it.
+
 ## Use with eve
 
 The same skills ship as an [eve extension](https://eve.dev/docs/extensions), `slopmop-eve`. Install it in your agent and mount it:
