@@ -86,16 +86,20 @@ npx -y slopmop lint --print-config
 
 Exits 1 while `fix` findings remain. See the [`slopmop lint` reference](docs/reference/lint.md) and [troubleshooting](docs/troubleshooting.md).
 
+Use `--mechanical -- <check command>` to try a small set of JS and TS edits before judging. Mop runs your checks and rolls back failed edits. Plain lint stays read-only.
+
 ## `slopmop judge`
 
 Asks a decisions model, through one API request per finding, whether each finding should be enforced. Verdicts are `enforce`, `waive`, `human` (you decide) or `unjudged` (the model was unavailable). See the [`slopmop judge` reference](docs/reference/judge.md). The provider and model come from [`judge`](docs/reference/config.md#judge): TypeSafe's Jev by default (`TYPESAFE_API_KEY`; OpenRouter and Vercel AI Gateway serve it too), Cloudflare's Clef on Workers AI, or any model behind a custom endpoint.
 
 ```bash
-npx -y slopmop lint --base main --json > findings.json
+npx -y slopmop lint --base main --mechanical --json -- npm test > findings.json
 npx -y slopmop judge --mop code findings.json
 ```
 
 ## `slopmop stats`
+
+`slopmop stats --calibrate` compares candidate thresholds with recorded human decisions offline. It leaves the live 90% threshold in place.
 
 `lint`, `judge` and `record` append rule ids, paths, counts, verdicts and timings to `~/.local/state/mop/runs.jsonl`, never file contents. Nothing is sent anywhere unless you opt in with `MOP_TELEMETRY=full`, which also ships every event, with finding messages and snippets, to the project's OTLP collector, or the one in `MOP_OTLP_ENDPOINT`. `stats` shows which rules fire, what the judge decides, what the mops cleared, and which rules to move into `mop.fix` or `mop.leave`. `MOP_TELEMETRY=0` turns recording off. See [Run telemetry](docs/reference/telemetry.md).
 

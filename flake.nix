@@ -97,7 +97,7 @@
           } ''
             cp -r ${./plugins/mop} $out
             chmod -R u+w $out
-            find $out -name '*.md' -exec sed -i 's|npx -y slopmop|${lib.getExe slopmop}|g' {} +
+            find $out -name '*.md' -exec sed -i -E 's|npx -y slopmop(@latest)?|${lib.getExe slopmop}|g' {} +
             if grep -rn 'npx -y slopmop' $out; then
               echo "mop-plugin: a skill still runs slopmop through npx" >&2
               exit 1

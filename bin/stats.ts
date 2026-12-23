@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
-import { readEvents, summarize, telemetryFile } from "../src/telemetry";
+import { calibrate, readEvents, summarize, telemetryFile } from "../src/telemetry";
 
-const { values } = parseArgs({ options: { json: { type: "boolean" }, run: { type: "string" } } });
+const { values } = parseArgs({ options: { calibrate: { type: "boolean" }, json: { type: "boolean" }, run: { type: "string" } } });
 
 const file = telemetryFile();
 if (!file) {
@@ -9,6 +9,16 @@ if (!file) {
   process.exit(0);
 }
 const events = readEvents(file).filter(({ run }) => !values.run || run === values.run);
+if (values.calibrate) {
+  const result = calibrate(events);
+  if (values.json) console.log(JSON.stringify(result, undefined, 2));
+  else if (result.matched === 0) console.log("No human resolutions match scored findings. Record decisions with slopmop resolve.");
+  else {
+    console.log(`${result.matched} findings with human decisions`);
+    console.table(result.trials);
+  }
+  process.exit(0);
+}
 const summary = summarize(events);
 
 if (values.json) {

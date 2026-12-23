@@ -23,6 +23,7 @@ npx -y slopmop lint --base main
 
 ```text
 slopmop lint [--base <ref>] [--fix] [--json] [--run <id>]
+slopmop lint [--base <ref>] --mechanical [--json] [--run <id>] -- <command> [args...]
 slopmop lint <file...> [--fix] [--json] [--run <id>]
 slopmop lint --print-config
 ```
@@ -39,6 +40,14 @@ Run it anywhere inside a git repository. It loads config from the git root, not 
 | `--print-config` | Print the merged config and its `sources`, then exit 0. |
 | `--run <id>` | Tag the telemetry event with this run id, so `stats` can compare the first and last `lint` of a run. |
 | `<file...>` | Lint these whole files. `--base` is ignored. |
+
+## Verified edits
+
+Run `slopmop lint --base main --mechanical --json -- npm test` from a trusted checkout. Choose a read-only verification command that covers the changed packages. Mop runs that command directly from the git root, sends its output to stderr and prints the new lint results on stdout. It skips the command if it found no edits.
+
+Mop tries ESLint fixes for redundant `return undefined`, single arrow parameter names and Vitest mock imports. It checks the entire replacement range against added lines and respects `mop.leave`. This mode requires branch scope and cannot run with `--fix`.
+
+A failing command stops the run. Mop restores the original contents of each edited file that still matches its proposed edit. It warns about concurrent changes and leaves those files alone. Review the diff before retrying. The command must handle its own side effects.
 
 ## Scope
 
@@ -79,6 +88,7 @@ The first line counts findings and files. Each next line is one rule: count, act
 | `sources` | `string[]` | Taste and repo config files that loaded. `extends` targets are not listed. |
 | `files` | `number` | Files checked. |
 | `skipped` | `{ language, reason }[]` | Languages whose linter was missing or failed. |
+| `mechanical` | `{ file, line, rule }[]` | Verified edits with their original line numbers, only in mechanical mode. |
 | `byRule` | `Record<string, { count, action, reason? }>` | Totals per rule. |
 | `findings` | `Finding[]` | One entry per finding, as below. |
 

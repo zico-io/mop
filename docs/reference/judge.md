@@ -21,12 +21,14 @@ human  src/cart.ts:42  sonarjs/no-nested-conditional  the fix could change behav
 ## Usage
 
 ```text
-slopmop judge [--mop <name>] [--json] [--run <id>] [<file>]
+slopmop judge [--base <ref>] [--covered-by <report>] [--mop <name>] [--json] [--run <id>] [<file>]
 ```
 
 | Argument | Description |
 | --- | --- |
 | `<file>` | JSON input. When absent, `judge` reads stdin. |
+| `--base <ref>` | Skip service mock reports outside the added lines. Keep judging proposed test deletions. |
+| `--covered-by <report>` | Read the code judge JSON from this run. Skip a service mock already reported by the internal module mock rule at the same location with the same finding ID for that rule. |
 | `--mop <name>` | Mop name sent to the model as context: `code`, `ui`, `tests` or `docs`. A finding's own `mop` field wins. Default: `code`. |
 | `--json` | Print counts and every judged finding as JSON. |
 | `--run <id>` | Tag the telemetry event with this run id. |
@@ -62,7 +64,7 @@ A JSON array of findings, or an object with a `findings` array, as `slopmop lint
 | `snippet` | `string` | No | Code to show the model. When absent, `judge` reads 4 lines on each side of `line` from `file`. |
 | `mop` | `string` | No | Overrides `--mop` for this finding. |
 
-Other properties pass through to the output.
+The CLI keeps `action: "leave"` out of the provider queue. It also groups a `service-mock` report with a matching `test-guardrails/no-internal-module-mock` finding in the same input. Other properties pass through to the output.
 
 ## How a verdict is chosen
 
@@ -96,7 +98,8 @@ JSON output:
 | Property | Type | Description |
 | --- | --- | --- |
 | `counts` | `Partial<Record<Verdict, number>>` | Findings per verdict. |
-| `findings` | `Judged[]` | Each input finding, plus `id`, `verdict`, `why`, and `probabilities` when the model answered. |
+| `skipped` | `Finding[]` | Items kept out of the queue with `skipReason` of `leave`, `existing` or `duplicate`. |
+| `findings` | `Judged[]` | Each queued finding, plus `id`, `verdict`, `why`, and `probabilities` when the model answered. |
 
 `probabilities` has the keys `slop`, `deliberate` and `risky`, exactly as the model returned them. `id` is the one `lint --json` gave the finding, or is computed the same way when the input has none.
 

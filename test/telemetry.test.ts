@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { collectGarbage, findingIds, readEvents, record, summarize, telemetryFile, type Line } from "../src/telemetry";
+import { calibrate, collectGarbage, findingIds, readEvents, record, summarize, telemetryFile, type Line, type StoredEvent } from "../src/telemetry";
 
 test("records runs to the state dir and summarizes found, cleared and judged findings per rule", async () => {
   const env = { XDG_STATE_HOME: await mkdtemp(path.join(os.tmpdir(), "mop-telemetry-")) };
@@ -110,5 +110,31 @@ test("resolve records findings by id and rejects malformed input", async () => {
     "code",
     "human",
     [{ id: "0123456789abcdef", resolution: "fixed" }, { id: "fedcba9876543210", resolution: "left" }],
+  ]);
+});
+
+test("calibration matches the last human decision to its repository, run and scored finding", () => {
+  const base = { v: 2, at: "2026-12-23", repo: "repo", run: "r1" } as const;
+  const judge = {
+    ...base,
+    event: "judge" as const,
+    findings: [
+      { id: "a", rule: "r", probabilities: { slop: 0.85, deliberate: 0.1, risky: 0.1 } },
+      { id: "b", rule: "r", probabilities: { slop: 0.08, deliberate: 0.3, risky: 0.3 } },
+      { id: "c", rule: "r" },
+    ],
+  };
+  const fixed: StoredEvent = { ...base, event: "resolve", by: "human", resolutions: [{ id: "a", resolution: "fixed" }] };
+  const unmatched = [judge, { ...fixed, repo: "other" }, { ...fixed, run: "other" }];
+  assert.equal(calibrate(unmatched).matched, 0);
+  const result = calibrate([
+    ...unmatched, fixed,
+    { ...fixed, resolutions: [{ id: "a", resolution: "left" }, { id: "b", resolution: "fixed" }, { id: "c", resolution: "left" }] },
+    { ...fixed, by: "mop" },
+  ]);
+  assert.equal(result.matched, 2);
+  assert.deepEqual(result.trials.slice(0, 2), [
+    { threshold: 0.9, enforce: 0, waive: 1, human: 1, enforcedButLeft: 0, waivedButFixed: 1 },
+    { threshold: 0.8, enforce: 1, waive: 1, human: 0, enforcedButLeft: 1, waivedButFixed: 1 },
   ]);
 });
