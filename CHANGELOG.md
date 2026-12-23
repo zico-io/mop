@@ -1,5 +1,13 @@
 # slopmop
 
+## 0.6.1
+
+### Patch Changes
+
+- [#32](https://github.com/zico-io/mop/pull/32) [`2c9cb9a`](https://github.com/zico-io/mop/commit/2c9cb9a8d1d7fa5d1e85ebda5d6266dd3d9973b0) Thanks [@zico-io](https://github.com/zico-io)! - `slopmop lint` creates one ESLint instance per run instead of one per changed file, so a large branch lints about twice as fast and uses about a third less memory.
+
+- [#31](https://github.com/zico-io/mop/pull/31) [`2f7c052`](https://github.com/zico-io/mop/commit/2f7c052dccc7795697860df515833bfbe5993c9d) Thanks [@zico-io](https://github.com/zico-io)! - `/mop:tests` and `/mop:break` subagents run only their own test files and no longer typecheck, so the parent runs the one typecheck in Verify. In a monorepo, every mop typechecks only the packages that hold changed files.
+
 ## 0.6.0
 
 ### Minor Changes
