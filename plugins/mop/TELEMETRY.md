@@ -17,7 +17,7 @@ Pass it as `--run <id>` to every `slopmop lint` and `slopmop judge` call, includ
 After the report, record what the mop did with the counts from that report:
 
 ```bash
-npx -y slopmop record --mop <code|tests|docs|ui|break> --run <id> --outcome <done|failed> --fixed <n> --left <n> --human <n>
+npx -y slopmop@latest record --mop <code|tests|docs|ui|break> --run <id> --outcome <done|failed> --fixed <n> --left <n> --human <n>
 ```
 
 | Flag | Value |
@@ -34,7 +34,9 @@ Record once per mop, even under `--no-commit`. A failed `record` never blocks th
 The user's answers to **Needs your call** are what calibrate the judge. When the user answers in the same session, and after you apply their answer, record it with the ids from the table:
 
 ```bash
-npx -y slopmop resolve --run <id> --mop <name> <finding-id>=<fixed|left> ...
+npx -y slopmop@latest resolve --run <id> --mop <name> <finding-id>=<fixed|left> ...
 ```
 
 `fixed` when the finding was changed, `left` when the user chose to keep it. Do not resolve findings the user has not answered, and do not resolve the ones the mop fixed itself: `lint` already shows those. A failed `resolve` never blocks the work.
+
+Use `npx -y slopmop@latest stats --calibrate` to compare thresholds against explicit human decisions offline. A run without matched decisions gives no evidence for changing the live threshold.

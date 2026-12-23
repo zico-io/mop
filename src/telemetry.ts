@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import os from "node:os";
 import path from "node:path";
 import pkg from "../package.json" with { type: "json" };
+import { AUTO, verdictOf, type Probabilities } from "./judge";
 import { ship } from "./otlp";
 
 type Env = Record<string, string | undefined>;
@@ -34,7 +35,7 @@ export interface StoredEvent extends RunContext {
   durationMs?: number;
   byRule?: Record<string, { count: number; action: Action }>;
   byExt?: Extensions;
-  findings?: { rule: string; verdict?: Verdict }[];
+  findings?: { rule: string; verdict?: Verdict; id?: string; probabilities?: Probabilities }[];
   outcome?: string;
   fixed?: number;
   left?: number;
@@ -284,3 +285,36 @@ export const summarize = (events: StoredEvent[]): Summary => {
     outcomes: outcomeTotals(records),
   };
 };
+
+export function calibrate(events: StoredEvent[]) {
+  const scores = new Map<string, Probabilities>();
+  const labels = new Map<string, Resolution>();
+  for (const event of events) {
+    if (!event.repo || !event.run) continue;
+    const key = (id: string) => JSON.stringify([event.repo, event.run, id]);
+    if (event.event === "judge") {
+      for (const { id, probabilities } of event.findings ?? []) {
+        if (id && probabilities) scores.set(key(id), probabilities);
+      }
+    }
+    if (event.event === "resolve" && event.by === "human") {
+      for (const { id, resolution } of event.resolutions ?? []) labels.set(key(id), resolution);
+    }
+  }
+
+  const examples = [...labels].flatMap(([id, resolution]) => {
+    const probabilities = scores.get(id);
+    return probabilities ? [{ probabilities, resolution }] : [];
+  });
+  const trials = [AUTO, 0.8, 0.7, 0.6].map((threshold) => {
+    const row = { threshold, enforce: 0, waive: 0, human: 0, enforcedButLeft: 0, waivedButFixed: 0 };
+    for (const { probabilities, resolution } of examples) {
+      const { verdict } = verdictOf(probabilities, threshold);
+      row[verdict]++;
+      if (verdict === "enforce" && resolution === "left") row.enforcedButLeft++;
+      if (verdict === "waive" && resolution === "fixed") row.waivedButFixed++;
+    }
+    return row;
+  });
+  return { matched: examples.length, trials };
+}

@@ -37,9 +37,11 @@ type QuestionId = keyof typeof QUESTIONS;
 const QUESTION_IDS = Object.keys(QUESTIONS) as QuestionId[];
 
 type Answers = Record<QuestionId, { noul: number }>;
+export type Probabilities = Record<QuestionId, number>;
 
 export interface Finding {
   id?: string;
+  action?: string;
   rule: string;
   message: string;
   file?: string;
@@ -64,14 +66,12 @@ export type Ruling = { verdict: "enforce" | "waive" | "human"; why: string };
 export type Judged<Input extends Finding> = Input &
   (
     | { verdict: "unjudged"; why: string }
-    | (Ruling & { probabilities: Record<QuestionId, number> })
+    | (Ruling & { probabilities: Probabilities })
   );
 
-const certainty = (answer: { noul: number }): number => Math.max(answer.noul, 1 - answer.noul);
-
-export const verdictOf = (answers: Answers): Ruling => {
-  const yes = (id: QuestionId) => answers[id].noul >= 0.5;
-  const sure = (id: QuestionId) => certainty(answers[id]) >= AUTO;
+export const verdictOf = (scores: Probabilities, threshold = AUTO): Ruling => {
+  const yes = (id: QuestionId) => scores[id] >= 0.5;
+  const sure = (id: QuestionId) => Math.max(scores[id], 1 - scores[id]) >= threshold;
   if (!sure("slop")) return { verdict: "human", why: "the judge is unsure whether this is slop" };
   if (!yes("slop")) return { verdict: "waive", why: "not slop on this line" };
   if (!sure("deliberate")) return { verdict: "human", why: "the judge is unsure whether the pattern is deliberate here" };
@@ -269,7 +269,7 @@ export const judge = async <Input extends Finding>(
     if (!isAnswered(answers)) return unjudged(finding, error ?? "the decisions API returned no answer");
     const probabilities = Object.fromEntries(
       QUESTION_IDS.map((key) => [key, answers[key].noul]),
-    ) as Record<QuestionId, number>;
-    return { ...finding, ...verdictOf(answers), probabilities };
+    ) as Probabilities;
+    return { ...finding, ...verdictOf(probabilities), probabilities };
   });
 };

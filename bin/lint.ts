@@ -6,17 +6,23 @@ import { ESLint } from "eslint";
 import { changedCode, CODE, git, resolveBase, type Lines, type Target } from "../src/changes";
 import { commentFindings, lintLanguages } from "../src/languages";
 import { harness, loadConfig, sortRule, type Sorting } from "../src";
+import { verifyMechanical } from "../src/mechanical";
 import type { Finding } from "../src/judge";
 import { configHash, findingIds, record, runContext } from "../src/telemetry";
 
 type LintFinding = Finding & Sorting & { file: string; line: number };
 
+const args = process.argv.slice(2);
+const separator = args.indexOf("--");
+const verifying = args.slice(0, separator < 0 ? args.length : separator).includes("--mechanical");
 const { values, positionals } = parseArgs({
+  args: verifying && separator >= 0 ? args.slice(0, separator) : args,
   allowPositionals: true,
   options: {
     base: { type: "string" },
     json: { type: "boolean" },
     fix: { type: "boolean" },
+    mechanical: { type: "boolean" },
     "print-config": { type: "boolean" },
     run: { type: "string" },
   },
@@ -32,7 +38,7 @@ if (values["print-config"]) {
 }
 
 const base = positionals.length > 0 ? undefined : resolveBase(root, values.base);
-const targets = base
+let targets = base
   ? changedCode(root, base)
   : positionals.map((file): Target => ({ file: path.relative(root, path.resolve(file)), lines: "all" }));
 const overrideConfig = harness(config);
@@ -47,6 +53,13 @@ const eslint = new ESLint({
   errorOnUnmatchedPattern: false,
   fix: values.fix && ((message) => sortRule(config, message.ruleId).action === "fix" && owns(fixable, message.line)),
 });
+
+let mechanical;
+if (values.mechanical) {
+  if (!base || values.fix) throw new Error("--mechanical requires branch scope without --fix");
+  mechanical = await verifyMechanical(root, targets, eslint, config, separator < 0 ? [] : args.slice(separator + 1));
+  if (mechanical.length > 0) targets = changedCode(root, base);
+}
 
 const lintTarget = async ({ file, lines }: Target): Promise<LintFinding[]> => {
   fixable = lines;
@@ -115,6 +128,7 @@ record({
   ...runContext(root, values.run),
   base,
   fix: Boolean(values.fix),
+  mechanical,
   files: targets.length,
   lines: Object.values(byExt).reduce((sum, { lines }) => sum + lines, 0),
   sources: config.sources,
@@ -128,8 +142,9 @@ record({
 });
 
 if (values.json) {
-  console.log(JSON.stringify({ base, sources: config.sources, files: targets.length, skipped, byRule, findings: identified }, undefined, 2));
+  console.log(JSON.stringify({ base, sources: config.sources, files: targets.length, skipped, byRule, mechanical, findings: identified }, undefined, 2));
 } else {
+  if (mechanical) console.log(`Verified ${mechanical.length} mechanical fixes`);
   const rows = Object.entries(byRule).sort(([, a], [, b]) => b.count - a.count);
   console.log(`${findings.length} findings in ${targets.length} files${base ? ` (lines added since ${base})` : ""}`);
   for (const [rule, { count, action, reason }] of rows) {

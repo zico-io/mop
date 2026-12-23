@@ -14,15 +14,21 @@ Fix the slop the branch added to its code, on the lines it owns.
 
 1. **Lint changed lines.** From the repo root:
    ```bash
-   npx -y slopmop lint --base "$BASE_REF" --run "$RUN_ID" --json > /tmp/mop-findings.json
+   npx -y slopmop@latest lint --base "$BASE_REF" --run "$RUN_ID" --json > /tmp/mop-findings.json
    ```
    `RUN_ID` is the run id from [TELEMETRY.md](../../TELEMETRY.md); pass it to every `slopmop` call. Pass paths instead of `--base` to lint whole files. `lint` compares the working tree with the merge base, keeps only findings on lines the branch added, and tags each one `fix`, `leave` (with the reason) or `review` from the merged config. Report `byRule` counts, `sources` (which config files applied) and `skipped` (languages whose linter is not installed).
 
-2. **Sort.** `fix` and `leave` come from the config; see [REFERENCE.md](REFERENCE.md#config) for how layers merge. `leave` is final.
+2. **Verify mechanical edits before judging.** For a branch run, choose a read-only command that typechecks the affected packages and runs their touched suites. For several commands, put them in a temporary script outside the checkout that stops on failure. Run the following with that script. Keep the initial lint for the before count.
 
-3. **Judge.** Send every `fix` and `review` finding to the judge with `--mop code`, following [JUDGE.md](../../JUDGE.md). Fix only `enforce`; `waive` joins the left list; `human` goes to **Needs your call**. If judging is skipped, fix `fix` findings and decide each `review` rule yourself. Show the split and wait for a go-ahead when it is over about 100 fixes.
+   ```bash
+   npx -y slopmop@latest lint --base "$BASE_REF" --run "$RUN_ID" --mechanical --json -- bash "$CHECK_SCRIPT" > "/tmp/$RUN_ID-verified.json"
+   ```
 
-4. **Fix** the `enforce` findings with the recipes in [REFERENCE.md](REFERENCE.md#fix-recipes). `npx -y slopmop lint --base "$BASE_REF" --run "$RUN_ID" --fix` autofixes every `fix` rule in JS and TS on lines the branch added, so revert any autofix on a `waive` or `human` finding; review the result. Fix the other languages by hand. Recheck every edited JS or TS file with `prettier --check`, and every other file with its formatter (`ruff format --check`, `gofmt -l`, `cargo fmt --check`, `terraform fmt -check`).
+   Read `mechanical` for the verified edits. Check the diff, format those edits with the repo formatter and lint again for current line numbers. Exit 1 with valid JSON means `fix` items remain. If verification fails, check the rollback and report the failure. If checks are unavailable, the user requested a path, or verification failed, use ordinary lint and leave those candidates for review. Keep `leave` findings untouched.
+
+3. **Judge.** Send the remaining `fix` and `review` findings with `--mop code` following [JUDGE.md](../../JUDGE.md). Save the JSON report for the tests pass. Leave `human` and `waive` untouched. If judging is unavailable, use the config sort and review each change. Show the split and wait for a go-ahead when it is over about 100 fixes.
+
+4. **Fix** only `enforce` findings using [REFERENCE.md](REFERENCE.md#fix-recipes). Check that every line of each edit belongs to the branch. Avoid blanket `--fix` because it can also change findings the judge left for review. Check edited files with their formatter.
 
 5. **Verify.** Format, typecheck, run the touched suites, rerun `lint` and report before and after counts for the fixed rules. In a monorepo, typecheck only the packages that hold changed files, with each package's own typecheck script or `tsc --noEmit -p <package>`, not the whole repo from the root.
 
@@ -34,7 +40,7 @@ Fix the slop the branch added to its code, on the lines it owns.
 - [ ] Every `enforce` finding is fixed, or listed with the reason it stays.
 - [ ] Every `human` verdict is listed under **Needs your call** and left untouched, or the report says judging was skipped and why.
 - [ ] Every `leave` rule is named in the report with its reason from the config.
-- [ ] Every `review` finding has a judge verdict, or a decision of yours when judging was skipped.
+- [ ] Every remaining `review` finding has a judge verdict, or a decision of yours when judging was skipped.
 - [ ] Rerunning `lint` shows zero `fix` findings, apart from `waive`, `human` and the listed exceptions.
 - [ ] `prettier --check` or the language's formatter parses every edited file.
 - [ ] Typecheck and the touched suites pass, apart from failures listed as pre-existing on `BASE_REF`.

@@ -12,7 +12,10 @@ mop cleans the slop a branch added, and the harness decides what counts as slop.
 flowchart LR
   A[Branch diff] --> B[lint]
   C[mop.config layers] --> B
-  B -->|fix / leave / review| D[judge]
+  B -->|mechanical candidates| V[Verify changes locally]
+  V -->|lint again| B
+  B -->|leave| F
+  B -->|remaining fix or review| D[judge]
   D -->|enforce| E[Mop fixes it]
   D -->|waive| F[Left on purpose]
   D -->|human| G[Needs your call]
@@ -34,7 +37,7 @@ AI-written branches add the same slop again and again: comments that narrate the
 
 ### The mops
 
-Each mop runs one loop on one kind of file: detect, judge, fix, verify, report. `/mop:slop` sorts the changed files by type and runs `code`, `ui`, `tests`, `docs`, then `break`, one at a time, each in its own commit. Every mop takes `[BASE_REF|path] [--no-commit]` and never pushes unless you ask.
+The code mop runs verified mechanical edits on changed lines before it sends remaining findings to the judge. `/mop:slop` sorts the changed files by type and runs `code`, `ui`, `tests`, `docs`, then `break`, one at a time, each in its own commit. Every mop takes `[BASE_REF|path] [--no-commit]` and never pushes unless you ask.
 
 | Mop | Detector | Proof that nothing broke |
 | --- | --- | --- |

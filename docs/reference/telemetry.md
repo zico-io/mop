@@ -94,6 +94,7 @@ Every event has these properties:
 | Property | Type | Description |
 | --- | --- | --- |
 | `base` | `string` | Resolved base ref. Absent when files were passed. |
+| `mechanical` | `{ file, line, rule }[]` | Optional list of verified edits. |
 | `fix` | `boolean` | Whether `--fix` ran. |
 | `files` | `number` | Files checked. |
 | `lines` | `number` | Lines in scope: added lines, or every line of a whole file. |
@@ -227,6 +228,12 @@ For questions `stats` does not answer, query the file directly:
 ```bash
 jq -s 'map(select(.event == "lint")) | map(.phasesMs.eslint) | add / length' ~/.local/state/mop/runs.jsonl
 ```
+
+## Compare thresholds offline
+
+`slopmop stats --calibrate` replays scores at 90%, 80%, 70% and 60%. Use `--json` for the matched count and trial rows or `--run <id>` to narrow the sample. Mop pairs the latest scores and explicit human resolutions by repository, run and finding ID. It excludes automated and unmatched decisions.
+
+Each row counts enforcement, waivers and referrals. `enforcedButLeft` counts changes a person declined and `waivedButFixed` counts findings a person fixed. These comparisons cover only the labelled sample. They never change the live threshold.
 
 ## Next steps
 
