@@ -1,5 +1,11 @@
 # slopmop-eve
 
+## 0.2.2
+
+### Patch Changes
+
+- [#35](https://github.com/zico-io/mop/pull/35) [`ca84ad3`](https://github.com/zico-io/mop/commit/ca84ad31d4586bc43edae402b3e5c54187dd10b0) Thanks [@zico-io](https://github.com/zico-io)! - Mop can now verify small JavaScript and TypeScript fixes locally before asking the judge. Branch reviews list existing service mocks separately and group duplicate mock reports. Teams can compare thresholds against their recorded decisions offline. Ordinary lint stays read-only and the live judge still requires 90% confidence. ([#35](https://github.com/zico-io/mop/issues/35))
+
 ## 0.2.1
 
 ### Patch Changes
