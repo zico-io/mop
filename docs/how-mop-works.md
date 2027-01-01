@@ -2,7 +2,7 @@
 title: How mop works
 description: The mop plugin, the slopmop package, and how a finding moves from lint to fix.
 type: concept
-updated: 2026-11-05
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -51,7 +51,7 @@ The code mop runs verified mechanical edits on changed lines before it sends rem
 
 `harness(config)` in `src/harness.ts` returns a flat ESLint config. It stacks the sonarjs, unicorn, security and React recommended rules. Then it adds the mop rules: no comments, size limits and a `process.env` ban. Test files also get mock budgets, a ban on mocking the subject under test, and deterministic fixtures. Tailwind and Playwright rules are opt-in.
 
-`lint` runs that config on JS and TS. Python, Go, Rust, Terraform and YAML go to ruff, staticcheck, clippy, tflint and yamllint, plus the same comment ban. It finds the merge base with the base ref, keeps findings on added lines only, and counts untracked files as fully added. Each finding gets an action from `mop.fix` and `mop.leave`:
+`lint` runs that config on JS and TS. Python, Go, Rust, Terraform and YAML go to ruff, staticcheck, clippy, tflint and yamllint, plus the same comment ban. Rust also gets a rustfmt check and, where a workspace has Kani harnesses, a proof run. It finds the merge base with the base ref, keeps findings on added lines only, and counts untracked files as fully added. Each finding gets an action from `mop.fix` and `mop.leave`:
 
 | Action | Meaning |
 | --- | --- |

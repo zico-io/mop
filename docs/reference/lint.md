@@ -2,7 +2,7 @@
 title: slopmop lint
 description: The slopmop lint command: flags, scope, output format and exit codes.
 type: reference
-updated: 2026-11-05
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -66,13 +66,28 @@ The merge base is fixed, so commits that land on the base after you branch do no
 | JS, TS | `.js`, `.jsx`, `.ts`, `.tsx`, `.c*`, `.m*` | ESLint with the harness | plugin name | git root |
 | Python | `.py`, `.pyi` | `ruff check --isolated` | `ruff/` | git root |
 | Go | `.go` | `staticcheck` | `staticcheck/` | each package directory |
-| Rust | `.rs` | `cargo clippy` | `clippy/`, `rustc/` | each cargo workspace |
+| Rust | `.rs` | `cargo clippy`, `cargo fmt`, `cargo kani` | `clippy/`, `rustc/`, `rustfmt/`, `kani/` | each cargo workspace |
 | Terraform | `.tf` | `tflint` | `tflint/` | each module directory |
 | YAML | `.yml`, `.yaml` | `yamllint` | `yamllint/` | git root |
 
 Every language other than JS and TS also gets `mop/no-comments`: a full-line comment on an added line, unless it matches `comments.allow`. Each linter takes its arguments from the `linters` key of the config.
 
-The linter must be on `PATH`. When it is missing or crashes, `lint` skips that language and says so; the run still exits by its findings. `--fix` applies to JS and TS only; fix the other languages by hand.
+The linter must be on `PATH`. When it is missing, crashes, or fails without a finding, `lint` skips that linter and says so. The run still exits by its findings. `--fix` applies to JS and TS only; fix the other languages by hand.
+
+### Rust
+
+`lint` checks Rust in three layers:
+
+| Layer | Rule | What it finds |
+| --- | --- | --- |
+| Format | `rustfmt/format` | One finding per block that `cargo fmt` would rewrite, when the block touches an added line. |
+| Style | `clippy/*`, `rustc/*` | `clippy::pedantic`, plus lints for panicking shortcuts (`unwrap`, `expect`, `panic!`, `todo!`), leftover `dbg!`, and `allow` attributes. |
+| Proof | `clippy/undocumented_unsafe_blocks`, `clippy/missing_safety_doc` | `unsafe` code with no written safety argument. |
+| Proof | `kani/proof` | A [Kani](https://model-checking.github.io/kani/) harness that fails, times out, or does not panic when it should. |
+
+Kani runs only in a workspace that already contains a `kani::proof` harness. It checks every harness in the workspace. A failed proof is reported wherever its harness lives, because a change in one file can break a proof in another. This is the one exception to the added-lines scope, so a proof that failed before the branch also shows up. `kani/proof` is tagged `review`, so it does not fail the run by itself.
+
+`mop/no-comments` keeps safety arguments in Rust: a comment block from its `// SAFETY:` line on, and a doc comment from its `# Safety` heading on.
 
 ## Output
 
@@ -87,7 +102,7 @@ The first line counts findings and files. Each next line is one rule: count, act
 | `base` | `string \| undefined` | The resolved base ref. Absent when files were passed. |
 | `sources` | `string[]` | Taste and repo config files that loaded. `extends` targets are not listed. |
 | `files` | `number` | Files checked. |
-| `skipped` | `{ language, reason }[]` | Languages whose linter was missing or failed. |
+| `skipped` | `{ language, linter, reason }[]` | Linters that were missing or failed. `linter` is the key in `linters`. |
 | `mechanical` | `{ file, line, rule }[]` | Verified edits with their original line numbers, only in mechanical mode. |
 | `byRule` | `Record<string, { count, action, reason? }>` | Totals per rule. |
 | `findings` | `Finding[]` | One entry per finding, as below. |

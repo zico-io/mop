@@ -2,7 +2,7 @@
 title: Run telemetry
 description: What slopmop records about each mop run, where it goes, how to turn it off or ship it to an OTLP endpoint, and the record, resolve and stats commands.
 type: reference
-updated: 2026-11-27
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -100,7 +100,7 @@ Every event has these properties:
 | `lines` | `number` | Lines in scope: added lines, or every line of a whole file. |
 | `sources` | `string[]` | Config files that loaded. |
 | `configHash` | `string` | First 12 hex characters of the SHA-256 of the merged config. Changes when the config changes. |
-| `skipped` | `string[]` | Languages whose linter was missing or failed. |
+| `skipped` | `string[]` | Linters that were missing or failed, by their key in `linters`. |
 | `durationMs` | `number` | Whole command. |
 | `phasesMs` | `{ eslint, languages }` | Time in ESLint and in the other languages' linters. |
 | `byExt` | `Record<string, { files, lines, findings }>` | Totals per file extension. |

@@ -2,7 +2,7 @@
 title: slopmop judge
 description: The slopmop judge command: input, decision questions, providers, verdict rules, output format and the judge() API.
 type: reference
-updated: 2026-11-18
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -98,7 +98,7 @@ JSON output:
 | Property | Type | Description |
 | --- | --- | --- |
 | `counts` | `Partial<Record<Verdict, number>>` | Findings per verdict. |
-| `skipped` | `Finding[]` | Items kept out of the queue with `skipReason` of `leave`, `existing` or `duplicate`. |
+| `skipped` | `Finding[]` | Items kept out of the queue with `skipReason` of `leave`, `existing`, `duplicate` or `proof`. A failed `kani/` proof is a fact, not taste, so the judge never rules on it. |
 | `findings` | `Judged[]` | Each queued finding, plus `id`, `verdict`, `why`, and `probabilities` when the model answered. |
 
 `probabilities` has the keys `slop`, `deliberate` and `risky`, exactly as the model returned them. `id` is the one `lint --json` gave the finding, or is computed the same way when the input has none.

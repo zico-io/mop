@@ -10,7 +10,7 @@ Write the findings as a JSON array of `{file, line, rule, message}`. `slopmop li
 npx -y slopmop@latest judge --mop <code|ui|tests|docs> --run <id> --json /tmp/mop-<mop>-findings.json > "/tmp/$RUN_ID-<mop>-judged.json"
 ```
 
-The CLI reports `leave`, pre-existing service mocks and duplicates under `skipped` with their `skipReason`. Keep these out of **Needs your call**. It sends one decisions API request per queued finding to the provider in the `judge` key of `mop.config`, so it needs that provider's API key in the environment: `TYPESAFE_API_KEY` by default. `MOP_JUDGE=0` turns judging off. `--run` is the run id from [TELEMETRY.md](TELEMETRY.md).
+The CLI reports `leave`, pre-existing service mocks and duplicates under `skipped` with their `skipReason`. Keep these out of **Needs your call**, except `proof`: a failed Kani proof that the mop could not fix goes there. It sends one decisions API request per queued finding to the provider in the `judge` key of `mop.config`, so it needs that provider's API key in the environment: `TYPESAFE_API_KEY` by default. `MOP_JUDGE=0` turns judging off. `--run` is the run id from [TELEMETRY.md](TELEMETRY.md).
 
 ## Act on the verdict
 

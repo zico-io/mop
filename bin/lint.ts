@@ -4,7 +4,7 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 import { ESLint } from "eslint";
 import { changedCode, CODE, git, resolveBase, type Lines, type Target } from "../src/changes";
-import { commentFindings, lintLanguages } from "../src/languages";
+import { commentFindings, lintLanguages, type Diagnostic } from "../src/languages";
 import { harness, loadConfig, sortRule, type Sorting } from "../src";
 import { verifyMechanical } from "../src/mechanical";
 import type { Finding } from "../src/judge";
@@ -89,9 +89,16 @@ const findings: LintFinding[] = [];
 const eslintStarted = performance.now();
 for (const target of scripts) findings.push(...(await lintTarget(target)));
 const eslintMs = performance.now() - eslintStarted;
+const ownedLine = ({ file, line, endLine = line, anywhere }: Diagnostic): number | undefined => {
+  if (anywhere) return line;
+  const lines = linesOf.get(file);
+  if (!lines) return;
+  for (let candidate = line; candidate <= endLine; candidate += 1) if (owns(lines, candidate)) return candidate;
+};
 for (const diagnostic of [...diagnostics, ...others.flatMap(({ file }) => commentFindings(root, file, config.comments.allow))]) {
-  const lines = linesOf.get(diagnostic.file);
-  if (lines && owns(lines, diagnostic.line)) findings.push({ ...diagnostic, ...sortRule(config, diagnostic.rule) });
+  const line = ownedLine(diagnostic);
+  const { file, rule, message } = diagnostic;
+  if (line !== undefined) findings.push({ file, line, rule, message, ...sortRule(config, rule) });
 }
 
 const ids = findingIds(root, findings);
@@ -133,7 +140,7 @@ record({
   lines: Object.values(byExt).reduce((sum, { lines }) => sum + lines, 0),
   sources: config.sources,
   configHash: configHash(config),
-  skipped: skipped.map(({ language }) => language),
+  skipped: skipped.map(({ linter }) => linter),
   durationMs: Math.round(performance.now() - started),
   phasesMs: { eslint: Math.round(eslintMs), languages: Math.round(languagesMs) },
   byExt,
@@ -150,7 +157,7 @@ if (values.json) {
   for (const [rule, { count, action, reason }] of rows) {
     console.log(`${String(count).padStart(5)}  ${action.padEnd(6)}  ${rule}${reason ? `  (${reason})` : ""}`);
   }
-  for (const { language, reason } of skipped) console.log(`skipped ${language}: ${reason}`);
+  for (const { linter, reason } of skipped) console.log(`skipped ${linter}: ${reason}`);
 }
 
 process.exitCode = findings.some((finding) => finding.action === "fix") ? 1 : 0;
