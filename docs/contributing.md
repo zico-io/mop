@@ -2,7 +2,7 @@
 title: Contribute to mop
 description: Set up the repo, change the harness or a mop, and ship the change with a changeset.
 type: how-to
-updated: 2026-12-03
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -29,6 +29,8 @@ The last command runs `slopmop lint` from source against one file, with no build
 src/
   harness.ts          harness(config): the flat ESLint config
   config.ts           loadConfig, merge, sortRule: layers and fix/leave/review
+  languages.ts        linters for the other languages
+  proofs.ts           provers: Kani and fast-check
   changes.ts          merge base and added-line detection
   judge.ts            judge questions, providers and verdictOf
   presets/strict.ts   the default config every layer merges onto
@@ -51,6 +53,10 @@ Add a new rule to the matching block in `src/harness.ts`. Put a value a user sho
 ### Decide how mops sort it
 
 Add the rule id to `mop.fix` in the strict preset when its fix is mechanical and safe on any codebase. Add it to `mop.leave` with a reason when it fights common conventions. Leave it in neither list to make it `review`, so the judge or the user decides.
+
+### Add a prover
+
+Add an entry to `PROVERS` in `src/proofs.ts`: how to spot a harness file, where to run, the command, and how to read its report. Add its key to `proofs` in `Config` and the strict preset. Scope, skipping and sorting then work as for the others.
 
 ### Test the behavior
 

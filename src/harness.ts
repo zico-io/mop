@@ -15,10 +15,17 @@ import tseslint from "typescript-eslint";
 import type { Linter } from "eslint";
 import strict from "./presets/strict";
 import { merge, type Config, type Limits, type TestLimits, type UserConfig } from "./config";
+import { allowPropertyAssertions } from "./rules/property-tests";
 import testGuardrails from "./rules/test-guardrails";
 import { DETERMINISM_SYNTAX, FIXTURE_FILES, TEST_FILES, TEST_SYNTAX } from "./rules/test-syntax";
 
 const SOURCE = "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}";
+
+const { plugins: sonarjsPlugins = {}, ...sonarjsRecommended } = sonarjsConfigs.recommended as Linter.Config;
+const sonarjs: Linter.Config = {
+  ...sonarjsRecommended,
+  plugins: Object.fromEntries(Object.entries(sonarjsPlugins).map(([name, plugin]) => [name, allowPropertyAssertions(plugin)])),
+};
 
 type RestrictedSyntax = { selector: string; message: string };
 
@@ -90,7 +97,7 @@ const testRules = (tests: TestLimits, restrictedSyntax: RestrictedSyntax[]): Lin
   ],
   "test-guardrails/no-mock-subject-under-test": "error",
   "test-guardrails/require-timer-restore": "error",
-  "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "assert*"] }],
+  "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "assert*", "fc.assert"] }],
   "vitest/hoisted-apis-on-top": "error",
   "vitest/max-nested-describe": ["error", { max: tests.nestedDescribe }],
   "vitest/no-commented-out-tests": "error",
@@ -140,7 +147,7 @@ export default function harness(input: UserConfig = {}): Linter.Config[] {
       languageOptions: { parser: tseslint.parser, globals: { ...globals.node, ...globals.browser } },
       linterOptions: { noInlineConfig: !config.inlineConfig },
     },
-    sonarjsConfigs.recommended,
+    sonarjs,
     unicorn.configs.recommended,
     security.configs.recommended,
     { files: ["**/*.{jsx,tsx}"], ...eslintReact.configs["recommended-typescript"] },

@@ -2,7 +2,7 @@
 title: mop.config
 description: Every mop.config key, its type and strict default, and how the layers merge.
 type: reference
-updated: 2026-11-18
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -122,21 +122,40 @@ Applies to `*.test.*`, `*.spec.*` and `__tests__/**` files.
 
 ### `linters`
 
-`Record<"python" | "go" | "rust" | "terraform" | "yaml", false | string[]>`. Extra arguments for each language's linter. `false` turns the language off. Arrays replace, so copy a default before you add to it.
+`Record<"python" | "go" | "rust" | "rustfmt" | "terraform" | "yaml", false | string[]>`. Extra arguments for each linter. `false` turns the linter off. `rust: false` turns off both Rust linters. Arrays replace, so copy a default before you add to it.
 
 | Key | Linter | Default |
 | --- | --- | --- |
 | `python` | `ruff check --isolated` | `--select F,E,W,B,C4,C90,SIM,RET,PIE,ERA,UP,PL,RUF,ARG,T20 --ignore E501` |
 | `go` | `staticcheck` | `-checks all` |
-| `rust` | `cargo clippy --`, after the `--` | `-W clippy::pedantic` |
+| `rust` | `cargo clippy --workspace --`, after the `--` | `-W clippy::pedantic`, plus the lints below |
+| `rustfmt` | `cargo fmt --all --check --`, after the `--` | `--config use_field_init_shorthand=true,use_try_shorthand=true` |
 | `terraform` | `tflint` | none |
 | `yaml` | `yamllint` | `-d "{extends: default, rules: {line-length: disable, document-start: disable}}"` |
 
-ruff runs with `--isolated`, so it ignores `pyproject.toml`, the same way `lint` ignores `eslint.config.mjs`. The other linters still read their own config files.
+ruff runs with `--isolated`, so it ignores `pyproject.toml`, the same way `lint` ignores `eslint.config.mjs`. The other linters still read their own config files. So `rustfmt.toml` applies, and the two `rustfmt` defaults win over it. Plain `cargo fmt` does not undo them.
+
+On top of `clippy::pedantic`, `rust` turns on:
+
+- **No panicking shortcuts**: `unwrap_used`, `expect_used`, `get_unwrap`, `panic`, `todo`, `unimplemented`.
+- **No leftovers**: `dbg_macro`.
+- **Explained exceptions**: `allow_attributes` (use `#[expect]`), `allow_attributes_without_reason`.
+- **Argued `unsafe`**: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `unnecessary_safety_comment`, and rustc's `unsafe_op_in_unsafe_fn`.
+
+### `proofs`
+
+`Record<"kani" | "fast-check", false | string[]>`. Extra arguments for each [prover](lint.md#proofs). `false` turns the prover off. Provers do not depend on `linters`, so `linters.rust: false` leaves `kani` on.
+
+| Key | Prover | Default |
+| --- | --- | --- |
+| `kani` | `cargo kani --workspace` | `--harness-timeout 60s` |
+| `fast-check` | `vitest run` or `jest`, on the property test files | none |
+
+Set fast-check options such as `numRuns` with `fc.configureGlobal()` in a test setup file. The runner has no flag for them.
 
 ### `mop.fix`
 
-`string[]`. Rule ids that `lint` tags `fix` and `--fix` autofixes. A pattern is an exact rule id, or `plugin/*` for every rule of a plugin. Default: 31 rules, including `no-comments/disallowComments`, `mop/no-comments`, `unicorn/no-nested-ternary`, `@typescript-eslint/no-non-null-assertion`, `ruff/F401` and `clippy/needless_return`. See `src/presets/strict.ts`.
+`string[]`. Rule ids that `lint` tags `fix` and `--fix` autofixes. A pattern is an exact rule id, or `plugin/*` for every rule of a plugin. Default: 36 rules, including `no-comments/disallowComments`, `mop/no-comments`, `unicorn/no-nested-ternary`, `@typescript-eslint/no-non-null-assertion`, `ruff/F401` and `clippy/needless_return`. See `src/presets/strict.ts`.
 
 ### `mop.leave`
 

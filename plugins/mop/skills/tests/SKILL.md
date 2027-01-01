@@ -40,6 +40,7 @@ Shrink a branch's tests to one test per behaviour, with proof that coverage held
 
 ## Gotchas
 
+- A fast-check property covers inputs that examples do not. Never replace a property with examples, or delete an example that pins a past counterexample.
 - `it(` counts hide `it.each` rows. Use the runner's case count when the number matters.
 - A service mock found during the audit is a separate fix: stub its repository instead, use a fixed clock for timestamps, and mutation-check through the real service.
 - Radix and similar libraries register outside-click listeners a tick after mount, so a 0ms wait before a pointer event is required, not slop.

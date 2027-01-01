@@ -2,7 +2,7 @@
 title: Harness API
 description: The slopmop exports, the rule sets harness() builds, and the test guardrail rules.
 type: reference
-updated: 2026-10-08
+updated: 2027-01-01
 owner: zico-io
 ---
 
@@ -59,6 +59,7 @@ Tests also fail on patterns that let a test pass without checking anything. Each
 
 | Pattern | Example |
 | --- | --- |
+| Unawaited or unused fast-check property | `fc.assert(...)` without `await`, or a bare `fc.property(...)` |
 | Unawaited async assertion | `expect(p).resolves.toBe(1)` without `await` |
 | Assertion that cannot fail | `expect(true).toBe(true)` |
 | Inverted test | `test.fails(...)` |

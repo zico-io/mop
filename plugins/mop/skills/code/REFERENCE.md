@@ -42,13 +42,25 @@ const pending = failed ? "Failed" : "Running";
 const label = done ? "Done" : pending;
 ```
 
-**Comments in other languages.** `mop/no-comments` flags full-line `#` or `//` comments on added lines. Keep shebangs and tool directives (`# noqa`, `# type: ignore`, `//go:build`, `//nolint`, `# tflint-ignore`, `# yamllint`). A Rust `///` doc comment or a Go doc comment on an exported name is often the house style: let the judge weigh `deliberate`. A `#` line inside a Python string or YAML block scalar is data, not a comment; leave it.
+**Comments in other languages.** `mop/no-comments` flags full-line `#` or `//` comments on added lines. Keep shebangs and tool directives (`# noqa`, `# type: ignore`, `//go:build`, `//nolint`, `# tflint-ignore`, `# yamllint`). Rust safety arguments (`// SAFETY:` and `# Safety` doc sections) are never flagged; keep them. Another Rust `///` doc comment or a Go doc comment on an exported name is often the house style: let the judge weigh `deliberate`. A `#` line inside a Python string or YAML block scalar is data, not a comment; leave it.
 
 **Python.** `F401` and `F841`: delete the unused import or variable, unless an `__init__.py` re-exports it (then add it to `__all__`). `ERA001`: delete the commented-out code. `T201`: replace `print` with the module's logger, or delete it. `RET505`: drop the `else` after `return` and dedent.
 
 **Go.** `U1000`: delete the unused function, type or field, unless a build tag or `go:linkname` uses it. `S1008`: return the condition instead of `if c { return true }; return false`.
 
 **Rust.** `needless_return`: make the last expression the value. `redundant_clone`: drop the `.clone()`. `unused_imports`, `unused_variables`, `dead_code`: delete; prefix with `_` only when a trait or callback signature needs the parameter.
+
+**Rust format.** `rustfmt/format`: write the block the way `cargo fmt` would. `cargo fmt` rewrites whole files, so when the file has unformatted lines the branch does not own, take only the branch's blocks from `cargo fmt --all --check`. Use `Self { x }` over `Self { x: x }` and `?` over `try!`.
+
+**Rust style.** `dbg_macro`: delete it. `uninlined_format_args`: move plain variables into the braces. `unwrap_used`, `expect_used`, `panic`: return the error with `?` when the function already returns a `Result` or `Option`. Otherwise the signature has to change, so leave it for the user. `todo`, `unimplemented`: unfinished work; report it, do not invent the body. `allow_attributes`: use `#[expect(lint, reason = "...")]`, or delete it when the lint no longer fires.
+
+**Rust safety.** `undocumented_unsafe_blocks`, `missing_safety_doc`: first look for a safe replacement. If there is none, write the argument: which precondition the operation has, and what in this code guarantees it. `// SAFETY: this is safe` is slop. If you cannot name the guarantee, the code may be unsound: report it under **Needs your call**. `multiple_unsafe_ops_per_block`: one operation and one argument per block.
+
+**Proofs.** A `proof/*` finding with a counterexample means the code, the claim or the harness is wrong. Read all three, and fix the code when the claim is right. Do not weaken the claim to make it pass: no narrower inputs, no lower run count or `unwind`, no deleted harness. If the claim itself looks wrong, report it under **Needs your call**.
+
+- `proof/kani`: do not add `kani::assume`. An `unwinding assertion` failure or a timeout means the proof is incomplete, not that the code is wrong; report it.
+- `proof/fast-check`: replay with the `seed` and `path` from the message, as in `fc.assert(property, { seed, path, endOnFailure: true })`. Remove them again once it passes, because a fixed seed stops the search. Keep the counterexample as a case in `examples`. Do not add `fc.pre` or `.filter` to dodge it. `too many pre-condition failures`: build valid inputs with `map` or `chain` instead of filtering.
+- `fast-check` under `skipped`: those properties went unchecked. Report each reason. For a promise nobody awaited, find the `fc.assert` without `await` and add it. The property behind it is failing.
 
 **Terraform.** `terraform_unused_declarations`: delete the unused `variable`, `local` or `data` block, unless a module caller passes it.
 

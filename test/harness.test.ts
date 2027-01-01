@@ -61,3 +61,22 @@ test("turns on the Tailwind rules only when tailwindcss resolves from the entry 
     [false, false, true],
   );
 });
+
+test("property tests count as assertions, and only awaited ones pass", async () => {
+  const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: harness() });
+  const code = [
+    'import { test } from "@playwright/test";',
+    'test("awaited", async () => { await fc.assert(claim); });',
+    'test("returned", () => fc.assert(claim));',
+    'test("unawaited", () => { fc.assert(claim); });',
+    'test("never run", async () => { fc.property(fc.nat(), holds); await fc.assert(claim); });',
+    'test("asserts nothing", async () => { await page.goto("/"); });',
+  ].join("\n");
+  const results = await eslint.lintText(code, { filePath: "a.test.ts" });
+  const rules = new Set(["no-restricted-syntax", "vitest/expect-expect", "sonarjs/assertions-in-tests"]);
+
+  assert.deepEqual(
+    results.flatMap(({ messages }) => messages).filter(({ ruleId }) => rules.has(ruleId ?? "")).map(({ line, ruleId }) => `${line}:${ruleId}`),
+    ["4:no-restricted-syntax", "5:no-restricted-syntax", "6:sonarjs/assertions-in-tests"],
+  );
+});

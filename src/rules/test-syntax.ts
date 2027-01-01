@@ -58,6 +58,18 @@ export const TEST_SYNTAX = [
       "Unawaited expect.poll()/expect.element() never asserts. Prefix with await.",
   },
   {
+    selector:
+      "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name=/^(assert|check)$/]",
+    message:
+      "fc.assert() returns a promise in fast-check 5, so a false property passes unless you await it. Prefix with await, which is harmless in older versions.",
+  },
+  {
+    selector:
+      "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name=/^(property|asyncProperty)$/]",
+    message:
+      "fc.property() only describes a property and never runs it. Wrap it in await fc.assert(...).",
+  },
+  {
     selector: `ExpressionStatement > ${VI_CALL}[callee.property.name=/^(waitFor|waitUntil)$/]`,
     message:
       "Unawaited vi.waitFor()/vi.waitUntil() never checks its condition. Prefix with await.",
