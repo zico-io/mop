@@ -93,7 +93,7 @@ A proof is a claim about the code that a tool tries to break with inputs nobody 
 | Prover | Language | A harness is | Runs | Needs |
 | --- | --- | --- | --- | --- |
 | `kani` | Rust | A file with `kani::proof` | `cargo kani` in each cargo workspace | [Kani](https://model-checking.github.io/kani/) |
-| `fast-check` | JS, TS | A test file that imports `fast-check` or an `@fast-check/` package | The package's own Vitest or Jest, on those files only | `vitest` or `jest` in `node_modules` |
+| `fast-check` | JS, TS | A test file that imports `fast-check` or an `@fast-check/` package | The package's own Vitest, Jest or `node --test`, on those files only | The runner, set up in the package |
 
 The two differ in strength. Kani checks every input within its bounds. [fast-check](https://fast-check.dev/) samples random inputs, 100 per property by default, so a pass raises confidence and does not prove the claim. A failure from either one comes with a real problem to look at.
 
@@ -101,9 +101,11 @@ A prover never runs in a repo with no harness for it. Otherwise it runs every ha
 
 A proof fails when the prover rules against it: a counterexample, a Kani timeout, or a property that rejects too many inputs. A fast-check finding includes the `seed` and `path` that replay it.
 
-A claim the prover never ruled on is unchecked. It goes under `skipped`, never counted as a pass. For fast-check that covers a harness file the runner excludes, a file that does not load, a failed hook, a test that times out, an ordinary test that fails in a harness file, and a property that failed in a promise nobody awaited.
+A claim the prover never ruled on is unchecked. It goes under `skipped`, never counted as a pass. For fast-check that covers a harness file the runner excludes, a file that does not load or has no tests, a failed hook, a test that times out, an ordinary test that fails in a harness file, and a property that failed in a promise nobody awaited.
 
 `proof/*` is tagged `review`, so it does not fail the run by itself, and [`judge`](judge.md) skips it.
+
+`lint` picks the runner from the nearest package: its `vitest.config` or `jest.config`, then its scripts, then its dependencies. For `node --test`, it copies the loader flags from the script, such as `--import tsx`, so the tests load the same way.
 
 > **Note:** The fast-check prover executes test files from your repo. Set `proofs: { "fast-check": false }` if they are slow or touch real services.
 

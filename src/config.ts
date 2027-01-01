@@ -75,15 +75,16 @@ export const defineConfig = (config: UserConfig): UserConfig => config;
 const isObject = (value: unknown): value is Plain =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-const mergeLayers = (layers: readonly unknown[]): Plain =>
-  layers.reduce<Plain>((merged, layer) => {
-    for (const [key, value] of Object.entries(isObject(layer) ? layer : {})) {
-      if (key === "extends" || value === undefined) continue;
-      const current = merged[key];
-      merged[key] = isObject(value) && isObject(current) ? mergeLayers([current, value]) : value;
-    }
-    return merged;
-  }, {});
+// A Map, because assigning a "__proto__" key on a plain object would replace its prototype instead of setting the key.
+const mergeLayers = (layers: readonly unknown[]): Plain => {
+  const merged = new Map<string, unknown>();
+  for (const [key, value] of layers.flatMap((layer) => Object.entries(isObject(layer) ? layer : {}))) {
+    if (key === "extends" || value === undefined) continue;
+    const current = merged.get(key);
+    merged.set(key, isObject(value) && isObject(current) ? mergeLayers([current, value]) : value);
+  }
+  return Object.fromEntries(merged);
+};
 
 // Every layer is a partial of the base and arrays replace whole, so the result keeps the base's shape.
 export const merge = <Shape extends object>(

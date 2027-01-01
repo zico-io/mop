@@ -62,6 +62,10 @@ Add an entry to `PROVERS` in `src/proofs.ts`: how to spot a harness file, where 
 
 Add an assertion to `test/harness.test.ts`. Lint a literal snippet with `harness()` and assert the rule id and line, as the existing test does. Run `pnpm test`.
 
+### State a property
+
+`test/properties.test.ts` holds fast-check properties for code with many possible inputs, such as diff parsing and config merging. Add one when a rule holds for every input. When fast-check finds a counterexample, fix the code and keep the input under `examples`. Always `await fc.assert(...)`.
+
 ### Try it on a real branch
 
 From a branch in another repo, run the CLI from your checkout:

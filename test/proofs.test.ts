@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { strict } from "../src";
 
 const harnessReport = (name: string, outcome: object, extra: object = {}) => ({
@@ -135,7 +137,7 @@ test("a TypeScript change reports failed fast-check properties with their replay
   commit();
   await write("lib.mjs", "export const two = 2;\n");
   assert.deepEqual(lint(), {
-    proofs: [], skipped: ["fast-check: no vitest or jest in node_modules to run the property tests"],
+    proofs: [], skipped: ["fast-check: no Vitest, Jest or node --test setup found to run the property tests"],
   });
 
   await fakeRunner(path.join(root, "node_modules/.bin/vitest"), { report: propertyReport(root) });
@@ -176,7 +178,7 @@ test("each package runs its own property tests with its own runner", async () =>
     await mkdir(path.join(root, name));
     await write(`${name}/package.json`, JSON.stringify({ scripts: { test: runner } }));
     await write(`${name}/a.test.ts`, 'import * as fc from "fast-check";\n');
-    const report = JSON.stringify({ testResults: [{ name: path.join(root, name, "a.test.ts"), status: "passed", assertionResults: [] }] });
+    const report = JSON.stringify({ testResults: [{ name: path.join(root, name, "a.test.ts"), status: "passed", assertionResults: [{ title: "holds", status: "passed" }] }] });
     await fakeRunner(path.join(bins, runner), { report, status: 0 });
   }
   commit();
@@ -188,4 +190,29 @@ test("each package runs its own property tests with its own runner", async () =>
     "jest one --json --outputFile=REPORT --testLocationInResults --runTestsByPath a.test.ts",
     "vitest two run --reporter=default --reporter=json --outputFile.json=REPORT --includeTaskLocation a.test.ts",
   ]);
+});
+
+test("node --test packages report verdicts, and every way a property can go unchecked", async () => {
+  const { root, write, commit, lint } = await repo();
+  await write("package.json", JSON.stringify({ scripts: { test: "tsc && node --import ./setup.mjs --test" }, devDependencies: { "@vitest/eslint-plugin": "1" } }));
+  await write("setup.mjs", "globalThis.ready = true;\n");
+  const library = pathToFileURL(createRequire(import.meta.url).resolve("fast-check")).href;
+  await mkdir(path.join(root, "node_modules", "fast-check"), { recursive: true });
+  await write("node_modules/fast-check/package.json", JSON.stringify({ type: "module", exports: "./index.js" }));
+  await write("node_modules/fast-check/index.js", `export * from "${library}";\n`);
+  const suite = (name: string, body: string) =>
+    write(`${name}.test.mjs`, `import * as fc from "fast-check";\nimport { before, describe, test } from "node:test";\nconst small = fc.property(fc.nat(), (value) => value < 50);\n${body}\n`);
+  await suite("false", 'describe("group", () => { test("small", async () => { await fc.assert(small); }); });');
+  await suite("good", 'test("ready", async () => { await fc.assert(fc.property(fc.nat(), () => globalThis.ready)); });');
+  await suite("hook", 'before(() => { throw new Error("down"); });\ntest("hooked", async () => { await fc.assert(small); });');
+  await suite("killed", 'test("dies", () => { process.kill(process.pid, "SIGKILL"); });');
+  await suite("none", "");
+  await suite("unawaited", 'test("quiet", () => { fc.assert(small); });');
+  commit();
+  await write("lib.mjs", "export const two = 2;\n");
+
+  const { proofs, skipped } = lint();
+  assert.equal(proofs.length, 1, proofs.join("\n"));
+  assert.match(proofs[0] ?? "", /^false\.test\.mjs:4 proof\/fast-check review Proof small failed: Property failed .*seed.*Counterexample: \[50\]$/);
+  assert.deepEqual(skipped.map((reason) => /^fast-check: (\w+)/.exec(reason)?.[1]), ["hook", "killed", "none", "unawaited", "a"]);
 });

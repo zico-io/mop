@@ -52,11 +52,12 @@ const rustfmtDiagnostics = (stdout: string): Diagnostic[] => {
   let file = "";
   let row = 0;
   let change: { start: number; removed: number } | undefined;
-  const flush = () => {
+  // An insertion at the end of the file has no line after it, so only a context line extends the range past it.
+  const flush = (next?: "context") => {
     if (!change) return;
     const { start, removed } = change;
     const line = removed ? start : Math.max(1, start - 1);
-    const endLine = removed ? start + removed - 1 : start;
+    const endLine = removed || !next ? Math.max(line, start + removed - 1) : start;
     diagnostics.push({ file, line, endLine, rule: "rustfmt/format", message: "rustfmt would rewrite these lines" });
     change = undefined;
   };
@@ -72,8 +73,8 @@ const rustfmtDiagnostics = (stdout: string): Diagnostic[] => {
       row += 1;
     } else if (text.startsWith("+")) {
       change ??= { start: row, removed: 0 };
-    } else {
-      flush();
+    } else if (text.startsWith(" ")) {
+      flush("context");
       row += 1;
     }
   }

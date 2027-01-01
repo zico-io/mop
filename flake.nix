@@ -52,7 +52,7 @@
               inherit pnpm;
               fetcherVersion = 4;
               # Changes whenever pnpm-lock.yaml does. Set it to "" and build to get the new one.
-              hash = "sha256-ElA/PPoyf+Apufar9ZHFsIMo6f77kdTyjmw/6wY1cB8=";
+              hash = "sha256-oM+SqaZrCftsnEEBRazEUWBgrXgoLHGNhGIzFGMYp48=";
             };
 
             nativeBuildInputs = [ nodejs pnpm pkgs.pnpmConfigHook pkgs.makeWrapper ];

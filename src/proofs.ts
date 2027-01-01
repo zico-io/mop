@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import os from "node:os";
 import path from "node:path";
 import type { Config } from "./config";
+import { NODE_TEST_REPORTER } from "./node-test-reporter";
 import { TEST_FILES } from "./rules/test-syntax";
 import { cargoWorkspace, exec, failureReason, fromRoot, type Checked, type Command, type Diagnostic } from "./tools";
 
@@ -74,7 +75,10 @@ interface TestReport {
 const COUNTEREXAMPLE_LENGTH = 300;
 const PROPERTY = /(?:Property (?:failed|interrupted) after \d+ tests|Failed to run property[^\n]*)(?:\n\{[^\n]*\})?/;
 
-const UNAWAITED = new RegExp(`Unhandled Rejection[^]*?${PROPERTY.source}`);
+// Vitest heads the error with "Unhandled Rejection"; node --test reports it as activity after the test ended.
+const UNAWAITED = new RegExp(
+  String.raw`(?:Unhandled Rejection[^\n]*\n[^\n]*|generated asynchronous activity after the test ended[^\n]*)${PROPERTY.source}`,
+);
 
 const propertyReason = (message: string): string | undefined => {
   const summary = PROPERTY.exec(message)?.[0].replace("\n", " ");
@@ -84,31 +88,60 @@ const propertyReason = (message: string): string | undefined => {
 };
 
 const loadError = (message = ""): string =>
-  message.split("\n").map((line) => line.trim()).find((line) => line && !line.startsWith("●")) ?? "unknown error";
+  message.split("\n").map((line) => line.trim()).find((line) => line && !line.startsWith("●")) ?? "it stopped without an error message";
 
 const upward = (root: string, from: string): string[] => {
   const parent = path.dirname(from);
   return from === root || parent === from ? [from] : [from, ...upward(root, parent)];
 };
 
-type Runner = "vitest" | "jest";
+type Runner = "vitest" | "jest" | "node";
 
-const manifestOf = (directory: string): string => {
+interface Manifest {
+  scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
+
+const manifestOf = (directory: string): Manifest | undefined => {
   const manifest = path.join(directory, "package.json");
-  return existsSync(manifest) ? readFileSync(manifest, "utf8") : "";
+  return existsSync(manifest) ? (JSON.parse(readFileSync(manifest, "utf8")) as Manifest) : undefined;
 };
+
+const nodeTestScript = (directory: string): string | undefined =>
+  Object.values(manifestOf(directory)?.scripts ?? {})
+    .flatMap((script) => script.split(/&&|\|\||[;|]/))
+    .find((command) => /\b(?:node|tsx)\s(?:.*\s)?--test(?:\s|$)/.test(command));
 
 const runnerOf = (directory: string): Runner | undefined => {
   const names = readdirSync(directory);
-  const manifest = manifestOf(directory);
+  const { scripts = {}, dependencies, devDependencies } = manifestOf(directory) ?? {};
+  const commands = Object.values(scripts).join("\n");
+  const installed = { ...dependencies, ...devDependencies };
   const signs: [boolean, Runner][] = [
     [names.some((name) => name.startsWith("vitest.config.")), "vitest"],
     [names.some((name) => name.startsWith("jest.config.")), "jest"],
-    [/\bvitest\b/.test(manifest), "vitest"],
-    [/\bjest\b/.test(manifest), "jest"],
+    [/\bvitest\b/.test(commands), "vitest"],
+    [/\bjest\b/.test(commands), "jest"],
+    [nodeTestScript(directory) !== undefined, "node"],
+    ["vitest" in installed, "vitest"],
+    ["jest" in installed, "jest"],
     [names.some((name) => name.startsWith("vite.config.")), "vitest"],
   ];
   return signs.find(([found]) => found)?.[1];
+};
+
+const LOADER_FLAG = /^(?:--import|--require|-r|--loader|--experimental-loader|--conditions|-C)$/;
+const SETUP_FLAG = /^--(?:(?:import|require|loader|experimental-[\w-]+|conditions)=.+|experimental-[\w-]+|no-experimental-[\w-]+)$/;
+
+// The package's own test script says how its tests load, for example through tsx, so those flags carry over.
+const loaderFlags = (script: string): string[] => {
+  const words = script.trim().split(/\s+/).map((word) => word.replaceAll(/^["']|["']$/g, ""));
+  const flags = words.flatMap((word, index) => {
+    if (LOADER_FLAG.test(word)) return [word, words[index + 1] ?? ""];
+    return SETUP_FLAG.test(word) ? [word] : [];
+  });
+  return words.some((word) => path.basename(word) === "tsx" && !flags.includes(word)) ? ["--import", "tsx", ...flags] : flags;
 };
 
 const testPackage = (root: string, harness: string): string => {
@@ -117,18 +150,26 @@ const testPackage = (root: string, harness: string): string => {
 };
 
 // Only Vitest's default reporter prints rejections nobody awaited; its JSON reporter drops them.
-const RUNNERS: Record<Runner, (report: string) => string[]> = {
+const RUNNERS: Record<Exclude<Runner, "node">, (report: string) => string[]> = {
   vitest: (report) => ["run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, "--includeTaskLocation"],
   jest: (report) => ["--json", `--outputFile=${report}`, "--testLocationInResults", "--runTestsByPath"],
 };
 
-const testRunner = ({ root, cwd, harnesses, report }: Run): Command => {
+const nodeTest = ({ cwd, report }: Run): Command => [
+  "node", ...loaderFlags(nodeTestScript(cwd) ?? ""), "--enable-source-maps", "--test",
+  "--test-reporter=spec", "--test-reporter-destination=stdout",
+  `--test-reporter=${NODE_TEST_REPORTER}`, `--test-reporter-destination=${report}`,
+];
+
+const testRunner = (run: Run): Command => {
+  const { root, cwd, report } = run;
   const named = runnerOf(cwd);
+  if (named === "node") return nodeTest(run);
   for (const runner of named ? [named] : (["vitest", "jest"] as const)) {
     const bin = upward(root, cwd).map((directory) => path.join(directory, "node_modules", ".bin", runner)).find((file) => existsSync(file));
-    if (bin) return [bin, ...RUNNERS[runner](report), ...harnesses];
+    if (bin) return [bin, ...RUNNERS[runner](report)];
   }
-  throw new Error(`no ${named ?? "vitest or jest"} in node_modules to run the property tests`);
+  throw new Error(named ? `no ${named} in node_modules to run the property tests` : "no Vitest, Jest or node --test setup found to run the property tests");
 };
 
 const propertyReport = (report: string, { root, cwd, harnesses }: Run): Report => {
@@ -144,6 +185,7 @@ const propertyReport = (report: string, { root, cwd, harnesses }: Run): Report =
       unchecked.push(`${file} did not run; the test runner excludes it or crashed`);
       continue;
     }
+    if (result.status === "passed" && result.assertionResults.length === 0) unchecked.push(`${file} has no tests`);
     const broken = result.status === "failed" ? result.assertionResults.filter(({ status }) => status !== "passed") : [];
     const verdicts = broken.map((test) => ({ ...test, reason: propertyReason((test.failureMessages ?? []).join("\n")) }));
     for (const { title, location, reason } of verdicts) {
@@ -181,7 +223,7 @@ export const PROVERS: Record<ProverName, Prover> = {
       files: TEST_FILES,
     },
     unit: testPackage,
-    command: (run) => [...testRunner(run), ...run.args],
+    command: (run) => [...testRunner(run), ...run.args, ...run.harnesses],
     parse: propertyReport,
   },
 };
