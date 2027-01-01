@@ -24,7 +24,11 @@ export interface Checked {
 }
 
 export const exec = (cwd: string, [command, ...args]: Command) => {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const result = spawnSync(command, args, {
+    cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024,
+    // Node sets this inside a test run, where it stops a nested node --test from running anything.
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+  });
   if (result.error) throw new Error(`${command} not found on PATH`);
   return result;
 };

@@ -149,7 +149,7 @@ On top of `clippy::pedantic`, `rust` turns on:
 | Key | Prover | Default |
 | --- | --- | --- |
 | `kani` | `cargo kani --workspace` | `--harness-timeout 60s` |
-| `fast-check` | `vitest run` or `jest`, on the property test files | none |
+| `fast-check` | `vitest run`, `jest` or `node --test`, on the property test files | none |
 
 Set fast-check options such as `numRuns` with `fc.configureGlobal()` in a test setup file. The runner has no flag for them.
 

@@ -139,5 +139,5 @@ test("reads each linter's output into rule-prefixed diagnostics", () => {
     ["a.tf:1:tflint/terraform_unused_declarations"],
     ["a.yaml:2:yamllint/colons"],
   ]);
-  assert.deepEqual(rewrites, [[24, 24], [40, 41]]);
+  assert.deepEqual(rewrites, [[24, 24], [40, 40]]);
 });
