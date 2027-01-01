@@ -98,7 +98,7 @@ JSON output:
 | Property | Type | Description |
 | --- | --- | --- |
 | `counts` | `Partial<Record<Verdict, number>>` | Findings per verdict. |
-| `skipped` | `Finding[]` | Items kept out of the queue with `skipReason` of `leave`, `existing`, `duplicate` or `proof`. A failed `kani/` proof is a fact, not taste, so the judge never rules on it. |
+| `skipped` | `Finding[]` | Items kept out of the queue with `skipReason` of `leave`, `existing`, `duplicate` or `proof`. A failed `proof/` finding is a fact, not taste, so the judge never rules on it. |
 | `findings` | `Judged[]` | Each queued finding, plus `id`, `verdict`, `why`, and `probabilities` when the model answered. |
 
 `probabilities` has the keys `slop`, `deliberate` and `risky`, exactly as the model returned them. `id` is the one `lint --json` gave the finding, or is computed the same way when the input has none.

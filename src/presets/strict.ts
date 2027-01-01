@@ -82,9 +82,12 @@ const strict: Config = {
       ].flatMap((lint) => ["-W", lint]),
     ],
     rustfmt: ["--config", "use_field_init_shorthand=true,use_try_shorthand=true"],
-    kani: ["--harness-timeout", "60s"],
     terraform: [],
     yaml: ["-d", "{extends: default, rules: {line-length: disable, document-start: disable}}"],
+  },
+  proofs: {
+    kani: ["--harness-timeout", "60s"],
+    "fast-check": [],
   },
   mop: {
     fix: [

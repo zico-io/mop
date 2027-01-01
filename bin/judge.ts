@@ -48,7 +48,7 @@ const scope = values.base
   : undefined;
 const skipReason = ({ file, line, rule, action }: Finding) => {
   if (action === "leave") return "leave";
-  if (rule.startsWith("kani/")) return "proof";
+  if (rule.startsWith("proof/")) return "proof";
   if (rule !== "service-mock" || !file || !line) return;
   const lines = scope?.get(file);
   if (scope && lines !== "all" && !lines?.has(line)) return "existing";

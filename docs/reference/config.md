@@ -122,7 +122,7 @@ Applies to `*.test.*`, `*.spec.*` and `__tests__/**` files.
 
 ### `linters`
 
-`Record<"python" | "go" | "rust" | "rustfmt" | "kani" | "terraform" | "yaml", false | string[]>`. Extra arguments for each linter. `false` turns the linter off. `rust: false` turns off all three Rust linters. Arrays replace, so copy a default before you add to it.
+`Record<"python" | "go" | "rust" | "rustfmt" | "terraform" | "yaml", false | string[]>`. Extra arguments for each linter. `false` turns the linter off. `rust: false` turns off both Rust linters. Arrays replace, so copy a default before you add to it.
 
 | Key | Linter | Default |
 | --- | --- | --- |
@@ -130,7 +130,6 @@ Applies to `*.test.*`, `*.spec.*` and `__tests__/**` files.
 | `go` | `staticcheck` | `-checks all` |
 | `rust` | `cargo clippy --workspace --`, after the `--` | `-W clippy::pedantic`, plus the lints below |
 | `rustfmt` | `cargo fmt --all --check --`, after the `--` | `--config use_field_init_shorthand=true,use_try_shorthand=true` |
-| `kani` | `cargo kani --workspace` | `--harness-timeout 60s` |
 | `terraform` | `tflint` | none |
 | `yaml` | `yamllint` | `-d "{extends: default, rules: {line-length: disable, document-start: disable}}"` |
 
@@ -142,6 +141,17 @@ On top of `clippy::pedantic`, `rust` turns on:
 - **No leftovers**: `dbg_macro`.
 - **Explained exceptions**: `allow_attributes` (use `#[expect]`), `allow_attributes_without_reason`.
 - **Argued `unsafe`**: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `unnecessary_safety_comment`, and rustc's `unsafe_op_in_unsafe_fn`.
+
+### `proofs`
+
+`Record<"kani" | "fast-check", false | string[]>`. Extra arguments for each [prover](lint.md#proofs). `false` turns the prover off. Provers do not depend on `linters`, so `linters.rust: false` leaves `kani` on.
+
+| Key | Prover | Default |
+| --- | --- | --- |
+| `kani` | `cargo kani --workspace` | `--harness-timeout 60s` |
+| `fast-check` | `vitest run` or `jest`, on the property test files | none |
+
+Set fast-check options such as `numRuns` with `fc.configureGlobal()` in a test setup file. The runner has no flag for them.
 
 ### `mop.fix`
 

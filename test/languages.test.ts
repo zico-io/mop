@@ -23,21 +23,6 @@ const RUSTFMT_DIFF = [
   "",
 ].join("\n");
 
-const harnessReport = (name: string, outcome: object, extra: object = {}) => ({
-  name, file: "proofs.rs", line: 2, attributes: { should_panic: false }, outcome, failed_properties: [], ...extra,
-});
-
-const KANI_REPORT = JSON.stringify({
-  harnesses: [
-    harnessReport("proofs::ok", { kind: "COMPLETED", verdict: "SUCCESS" }),
-    harnessReport("proofs::divides", { kind: "COMPLETED", verdict: "FAILURE" }, {
-      failed_properties: [{ description: "attempt to divide by zero", file: "lib.rs", line: "24" }],
-    }),
-    harnessReport("proofs::panics", { kind: "COMPLETED", verdict: "FAILURE" }, { attributes: { should_panic: true } }),
-    harnessReport("proofs::slow", { kind: "TIMEOUT" }),
-  ],
-});
-
 const fakeCargo = async (clippy: string) => {
   const bin = await mkdtemp(path.join(os.tmpdir(), "mop-bin-"));
   const cargo = path.join(bin, "cargo");
@@ -46,10 +31,6 @@ case "$1" in
   locate-project) echo "$PWD/Cargo.toml" ;;
   clippy) ${clippy} ;;
   fmt) printf 'Diff in %s/lib.rs:2:\\n-two\\n-three\\n+2\\n+3\\n' "$PWD"; exit 1 ;;
-  kani)
-    while [ "$1" != "--export-json" ]; do shift; done
-    printf '%s' '${KANI_REPORT}' > "$2"
-    exit 1 ;;
 esac
 `);
   await chmod(cargo, 0o755);
@@ -77,14 +58,11 @@ test("a linter that fails without findings is skipped, never read as clean", asy
 
   assert.deepEqual(lint(), { rules: ["rustfmt/format"], skipped: ["rust: error: could not load the manifest"] });
   assert.deepEqual(lint({ ...strict.linters, rust: false }), { rules: [], skipped: [] });
-  await writeFile(path.join(root, "proofs.rs"), "#[kani::proof]\n");
-  assert.deepEqual(lint().rules, ["rustfmt/format", "kani/proof", "kani/proof", "kani/proof"]);
 });
 
-test("branch scope keeps a rewrite overlapping an added line and a failed proof anywhere", async () => {
+test("branch scope keeps a rewrite that overlaps an added line", async () => {
   const root = await crate();
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
-  await writeFile(path.join(root, "proofs.rs"), "\n#[kani::proof]\n");
   git("add", ".");
   git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "initial");
   await writeFile(path.join(root, "lib.rs"), "one\ntwo\nTHREE\n");
@@ -101,11 +79,8 @@ test("branch scope keeps a rewrite overlapping an added line and a failed proof 
 
   assert.deepEqual(findings.map(({ file, line, rule }) => `${file}:${line}:${rule}`), [
     "lib.rs:3:rustfmt/format",
-    "proofs.rs:2:kani/proof",
-    "proofs.rs:2:kani/proof",
-    "proofs.rs:2:kani/proof",
   ]);
-  assert.ok(findings.every((finding) => !("endLine" in finding) && !("anywhere" in finding)));
+  assert.ok(findings.every((finding) => !("endLine" in finding)));
 });
 
 test("a Rust safety argument and the rest of its comment block are not slop", async () => {
@@ -156,7 +131,6 @@ test("reads each linter's output into rule-prefixed diagnostics", () => {
     toolOf(name).parse(stdout).map(({ file, line, rule }) => `${file}:${line}:${rule}`),
   );
   const rewrites = toolOf("rustfmt").parse(RUSTFMT_DIFF).map(({ line, endLine }) => [line, endLine]);
-  const proofs = toolOf("kani").parse(KANI_REPORT).map(({ message }) => message);
 
   assert.deepEqual(parsed, [
     ["/r/a.py:3:ruff/F401"],
@@ -166,9 +140,4 @@ test("reads each linter's output into rule-prefixed diagnostics", () => {
     ["a.yaml:2:yamllint/colons"],
   ]);
   assert.deepEqual(rewrites, [[24, 24], [40, 41]]);
-  assert.deepEqual(proofs, [
-    "Proof proofs::divides failed: attempt to divide by zero at lib.rs:24",
-    "Proof proofs::panics failed: expected a panic, found none",
-    "Proof proofs::slow failed: timed out",
-  ]);
 });

@@ -71,7 +71,7 @@ test("branch judging keeps existing and duplicate mock reports out of the provid
   const service = { ...internal, rule: "service-mock" };
   const testFindings = [service, { ...service, file: "existing.ts", line: 2 }, { ...service, rule: "other" }];
   const run = (...args: string[]) => JSON.parse(cli("judge", "--json", "--base", "HEAD", "report.json", ...args));
-  write("report.json", JSON.stringify([...testFindings, internal, { ...service, action: "leave" }, { ...service, rule: "kani/proof" }]));
+  write("report.json", JSON.stringify([...testFindings, internal, { ...service, action: "leave" }, { ...service, rule: "proof/kani" }]));
   const combined = run();
   assert.deepEqual(combined.counts, { unjudged: 2 });
   assert.deepEqual(combined.skipped.map((item: { skipReason: string }) => item.skipReason), ["duplicate", "existing", "leave", "proof"]);

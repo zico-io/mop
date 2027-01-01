@@ -4,7 +4,9 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 import { ESLint } from "eslint";
 import { changedCode, CODE, git, resolveBase, type Lines, type Target } from "../src/changes";
-import { commentFindings, lintLanguages, type Diagnostic } from "../src/languages";
+import { commentFindings, lintLanguages } from "../src/languages";
+import { runProofs } from "../src/proofs";
+import type { Diagnostic } from "../src/tools";
 import { harness, loadConfig, sortRule, type Sorting } from "../src";
 import { verifyMechanical } from "../src/mechanical";
 import type { Finding } from "../src/judge";
@@ -82,24 +84,28 @@ const scripts = targets.filter(({ file }) => CODE.test(file));
 const others = targets.filter(({ file }) => !CODE.test(file) && !config.ignores.some((glob) => path.matchesGlob(file, glob)));
 const linesOf = new Map(others.map(({ file, lines }) => [file, lines]));
 const languagesStarted = performance.now();
-const { diagnostics, skipped } = lintLanguages(root, others.map(({ file }) => file), config.linters);
+const linted = lintLanguages(root, others.map(({ file }) => file), config.linters);
 const languagesMs = performance.now() - languagesStarted;
+const proofsStarted = performance.now();
+const proved = runProofs(root, targets.map(({ file }) => file), config);
+const proofsMs = performance.now() - proofsStarted;
+const skipped = [...linted.skipped, ...proved.skipped];
 
 const findings: LintFinding[] = [];
 const eslintStarted = performance.now();
 for (const target of scripts) findings.push(...(await lintTarget(target)));
 const eslintMs = performance.now() - eslintStarted;
-const ownedLine = ({ file, line, endLine = line, anywhere }: Diagnostic): number | undefined => {
-  if (anywhere) return line;
+const ownedLine = ({ file, line, endLine = line }: Diagnostic): number | undefined => {
   const lines = linesOf.get(file);
   if (!lines) return;
   for (let candidate = line; candidate <= endLine; candidate += 1) if (owns(lines, candidate)) return candidate;
 };
-for (const diagnostic of [...diagnostics, ...others.flatMap(({ file }) => commentFindings(root, file, config.comments.allow))]) {
+for (const diagnostic of [...linted.diagnostics, ...others.flatMap(({ file }) => commentFindings(root, file, config.comments.allow))]) {
   const line = ownedLine(diagnostic);
   const { file, rule, message } = diagnostic;
   if (line !== undefined) findings.push({ file, line, rule, message, ...sortRule(config, rule) });
 }
+for (const proof of proved.diagnostics) findings.push({ ...proof, ...sortRule(config, proof.rule) });
 
 const ids = findingIds(root, findings);
 const identified = findings.map((finding, index) => ({ id: ids[index], ...finding }));
@@ -142,7 +148,7 @@ record({
   configHash: configHash(config),
   skipped: skipped.map(({ linter }) => linter),
   durationMs: Math.round(performance.now() - started),
-  phasesMs: { eslint: Math.round(eslintMs), languages: Math.round(languagesMs) },
+  phasesMs: { eslint: Math.round(eslintMs), languages: Math.round(languagesMs), proofs: Math.round(proofsMs) },
   byExt,
   byRule,
   findings: identified.map(({ id, file, line, rule, action, message }) => ({ id, file, line, rule, action, message })),

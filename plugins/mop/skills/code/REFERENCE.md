@@ -54,9 +54,13 @@ const label = done ? "Done" : pending;
 
 **Rust style.** `dbg_macro`: delete it. `uninlined_format_args`: move plain variables into the braces. `unwrap_used`, `expect_used`, `panic`: return the error with `?` when the function already returns a `Result` or `Option`. Otherwise the signature has to change, so leave it for the user. `todo`, `unimplemented`: unfinished work; report it, do not invent the body. `allow_attributes`: use `#[expect(lint, reason = "...")]`, or delete it when the lint no longer fires.
 
-**Rust proofs.** `undocumented_unsafe_blocks`, `missing_safety_doc`: first look for a safe replacement. If there is none, write the argument: which precondition the operation has, and what in this code guarantees it. `// SAFETY: this is safe` is slop. If you cannot name the guarantee, the code may be unsound: report it under **Needs your call**. `multiple_unsafe_ops_per_block`: one operation and one argument per block.
+**Rust safety.** `undocumented_unsafe_blocks`, `missing_safety_doc`: first look for a safe replacement. If there is none, write the argument: which precondition the operation has, and what in this code guarantees it. `// SAFETY: this is safe` is slop. If you cannot name the guarantee, the code may be unsound: report it under **Needs your call**. `multiple_unsafe_ops_per_block`: one operation and one argument per block.
 
-`kani/proof`: a counterexample exists, so read the failed check and fix the code it points to. Do not add `kani::assume`, lower `unwind`, or delete the harness to make it pass. An `unwinding assertion` failure or a timeout means the proof is incomplete, not that the code is wrong; report it.
+**Proofs.** A `proof/*` finding with a counterexample means the code, the claim or the harness is wrong. Read all three, and fix the code when the claim is right. Do not weaken the claim to make it pass: no narrower inputs, no lower run count or `unwind`, no deleted harness. If the claim itself looks wrong, report it under **Needs your call**.
+
+- `proof/kani`: do not add `kani::assume`. An `unwinding assertion` failure or a timeout means the proof is incomplete, not that the code is wrong; report it.
+- `proof/fast-check`: replay with the `seed` and `path` from the message, as in `fc.assert(property, { seed, path, endOnFailure: true })`. Remove them again once it passes, because a fixed seed stops the search. Keep the counterexample as a case in `examples`. Do not add `fc.pre` or `.filter` to dodge it. `too many pre-condition failures`: build valid inputs with `map` or `chain` instead of filtering.
+- `fast-check` under `skipped`: those properties went unchecked. Report each reason. For a promise nobody awaited, find the `fc.assert` without `await` and add it. The property behind it is failing.
 
 **Terraform.** `terraform_unused_declarations`: delete the unused `variable`, `local` or `data` block, unless a module caller passes it.
 

@@ -66,7 +66,7 @@ The merge base is fixed, so commits that land on the base after you branch do no
 | JS, TS | `.js`, `.jsx`, `.ts`, `.tsx`, `.c*`, `.m*` | ESLint with the harness | plugin name | git root |
 | Python | `.py`, `.pyi` | `ruff check --isolated` | `ruff/` | git root |
 | Go | `.go` | `staticcheck` | `staticcheck/` | each package directory |
-| Rust | `.rs` | `cargo clippy`, `cargo fmt`, `cargo kani` | `clippy/`, `rustc/`, `rustfmt/`, `kani/` | each cargo workspace |
+| Rust | `.rs` | `cargo clippy`, `cargo fmt` | `clippy/`, `rustc/`, `rustfmt/` | each cargo workspace |
 | Terraform | `.tf` | `tflint` | `tflint/` | each module directory |
 | YAML | `.yml`, `.yaml` | `yamllint` | `yamllint/` | git root |
 
@@ -76,18 +76,38 @@ The linter must be on `PATH`. When it is missing, crashes, or fails without a fi
 
 ### Rust
 
-`lint` checks Rust in three layers:
+`lint` checks Rust in three layers, and runs its [proofs](#proofs):
 
 | Layer | Rule | What it finds |
 | --- | --- | --- |
 | Format | `rustfmt/format` | One finding per block that `cargo fmt` would rewrite, when the block touches an added line. |
 | Style | `clippy/*`, `rustc/*` | `clippy::pedantic`, plus lints for panicking shortcuts (`unwrap`, `expect`, `panic!`, `todo!`), leftover `dbg!`, and `allow` attributes. |
-| Proof | `clippy/undocumented_unsafe_blocks`, `clippy/missing_safety_doc` | `unsafe` code with no written safety argument. |
-| Proof | `kani/proof` | A [Kani](https://model-checking.github.io/kani/) harness that fails, times out, or does not panic when it should. |
-
-Kani runs only in a workspace that already contains a `kani::proof` harness. It checks every harness in the workspace. A failed proof is reported wherever its harness lives, because a change in one file can break a proof in another. This is the one exception to the added-lines scope, so a proof that failed before the branch also shows up. `kani/proof` is tagged `review`, so it does not fail the run by itself.
+| Safety | `clippy/undocumented_unsafe_blocks`, `clippy/missing_safety_doc` | `unsafe` code with no written safety argument. |
 
 `mop/no-comments` keeps safety arguments in Rust: a comment block from its `// SAFETY:` line on, and a doc comment from its `# Safety` heading on.
+
+## Proofs
+
+A proof is a claim about the code that a tool tries to break with inputs nobody wrote by hand. You state the claims in harness files. `lint` runs the prover for each language the branch changed:
+
+| Prover | Language | A harness is | Runs | Needs |
+| --- | --- | --- | --- | --- |
+| `kani` | Rust | A file with `kani::proof` | `cargo kani` in each cargo workspace | [Kani](https://model-checking.github.io/kani/) |
+| `fast-check` | JS, TS | A test file that imports `fast-check` or an `@fast-check/` package | The package's own Vitest or Jest, on those files only | `vitest` or `jest` in `node_modules` |
+
+The two differ in strength. Kani checks every input within its bounds. [fast-check](https://fast-check.dev/) samples random inputs, 100 per property by default, so a pass raises confidence and does not prove the claim. A failure from either one comes with a real problem to look at.
+
+A prover never runs in a repo with no harness for it. Otherwise it runs every harness it finds, and each failure is a `proof/<prover>` finding at the harness. This is the one exception to the added-lines scope, because a change in one file can break a proof in another. So a proof that failed before the branch also shows up.
+
+A proof fails when the prover rules against it: a counterexample, a Kani timeout, or a property that rejects too many inputs. A fast-check finding includes the `seed` and `path` that replay it.
+
+A claim the prover never ruled on is unchecked. It goes under `skipped`, never counted as a pass. For fast-check that covers a harness file the runner excludes, a file that does not load, a failed hook, a test that times out, an ordinary test that fails in a harness file, and a property that failed in a promise nobody awaited.
+
+`proof/*` is tagged `review`, so it does not fail the run by itself, and [`judge`](judge.md) skips it.
+
+> **Note:** The fast-check prover executes test files from your repo. Set `proofs: { "fast-check": false }` if they are slow or touch real services.
+
+Tests that use fast-check also get two checks on added lines, both under `no-restricted-syntax`: an `fc.assert()` nobody awaits, and an `fc.property()` that never runs. In fast-check 5, `fc.assert()` returns a promise, so a false property passes in Vitest unless you await it. In older versions the `await` is harmless.
 
 ## Output
 
@@ -102,7 +122,7 @@ The first line counts findings and files. Each next line is one rule: count, act
 | `base` | `string \| undefined` | The resolved base ref. Absent when files were passed. |
 | `sources` | `string[]` | Taste and repo config files that loaded. `extends` targets are not listed. |
 | `files` | `number` | Files checked. |
-| `skipped` | `{ language, linter, reason }[]` | Linters that were missing or failed. `linter` is the key in `linters`. |
+| `skipped` | `{ language, linter, reason }[]` | Linters that were missing or failed. `linter` is the key in `linters` or `proofs`. |
 | `mechanical` | `{ file, line, rule }[]` | Verified edits with their original line numbers, only in mechanical mode. |
 | `byRule` | `Record<string, { count, action, reason? }>` | Totals per rule. |
 | `findings` | `Finding[]` | One entry per finding, as below. |
@@ -111,7 +131,7 @@ The first line counts findings and files. Each next line is one rule: count, act
 | --- | --- | --- |
 | `file` | `string` | Path from the git root. |
 | `line` | `number` | 1-based line. |
-| `rule` | `string` | ESLint rule id, or the prefixed id from another language's linter. `parse-error` when ESLint could not parse the file. `eslint-directive` for a notice about an inline `eslint-` comment. |
+| `rule` | `string` | ESLint rule id, the prefixed id from another language's linter, or `proof/<prover>`. `parse-error` when ESLint could not parse the file. `eslint-directive` for a notice about an inline `eslint-` comment. |
 | `message` | `string` | ESLint message. |
 | `action` | `"fix" \| "leave" \| "review"` | From `mop.fix` and `mop.leave`. |
 | `reason` | `string` | Present when `action` is `leave`. |
