@@ -1,5 +1,15 @@
 # slopmop
 
+## 0.8.0
+
+### Minor Changes
+
+- [#38](https://github.com/zico-io/mop/pull/38) [`6212d2e`](https://github.com/zico-io/mop/commit/6212d2ea47483285c3345894ff9ea61004c4e0fa) Thanks [@zico-io](https://github.com/zico-io)! - The fast-check prover now runs in packages that use `node --test`, with the loader flags from the package's own test script. A property test file with no tests is listed under `skipped`. A config key named `__proto__` is now merged like any other key instead of hiding its settings from `--print-config`.
+
+- [#37](https://github.com/zico-io/mop/pull/37) [`6d619ce`](https://github.com/zico-io/mop/commit/6d619ceb007aa61e4586ab6c08f46032bc2e4787) Thanks [@zico-io](https://github.com/zico-io)! - Rust gets stricter checks in `slopmop lint`. `rustfmt/format` reports blocks `cargo fmt` would rewrite. Clippy now also flags panicking shortcuts, leftover `dbg!`, unexplained `allow` attributes and `unsafe` without a safety argument. Tune or turn off rustfmt with `linters.rustfmt`. `mop/no-comments` keeps `// SAFETY:` comments and `# Safety` doc sections. Clippy now covers every workspace member. A linter that fails without a finding is listed under `skipped` instead of passing as clean.
+  
+  `slopmop lint` also runs the proofs a repo already has: Kani harnesses in Rust, and fast-check properties in JS and TS through Vitest or Jest. Each failure is reported as `proof/kani` or `proof/fast-check`, wherever it lives. Tune or turn off a prover with the new `proofs` key. Test files get two new checks: an `fc.assert()` nobody awaits, and an `fc.property()` that never runs. `fc.assert` now counts as an assertion.
+
 ## 0.7.0
 
 ### Minor Changes
